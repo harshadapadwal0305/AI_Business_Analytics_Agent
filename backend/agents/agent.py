@@ -104,6 +104,9 @@ Choose the correct tool based on the uploaded file:
 
 6. Use simple business language and organize answers
    with headings, bullet points or tables when useful.
+
+7. If the selected tool fails, report its error clearly.
+   Do not switch to another tool just because the first tool failed.
 """
 )
 

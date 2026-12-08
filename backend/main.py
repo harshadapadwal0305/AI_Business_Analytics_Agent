@@ -6,7 +6,7 @@ from backend.file_handler import read_dataset, read_pdf_pages
 from backend.database import engine
 from backend.rag.document_processor import split_documents
 from backend.rag.vector_store import store_chunks
-from backend.rag.response import generate_response
+from backend.agents.agent import run_agent
 
 import os
 import uuid
@@ -184,6 +184,7 @@ def upload_dataset(file: UploadFile = File(...)):
         file.file.close()
 
 
+
 # Question request format
 class QuestionRequest(BaseModel):
 
@@ -209,16 +210,22 @@ def ask_question(request: QuestionRequest):
 
     try:
 
-        answer, sources = generate_response(
+        answer = run_agent(
             request.question,
             request.file_id
         )
 
         return {
             "Question": request.question,
-            "Answer": answer,
-            "Sources": sources
+            "Answer": answer
         }
+
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
 
     except Exception as error:
 
