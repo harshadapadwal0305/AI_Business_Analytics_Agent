@@ -10,6 +10,12 @@ from langgraph.prebuilt import create_react_agent
 from backend.agents.sql_tool import analyze_dataset
 from backend.rag.response import generate_response
 
+from backend.redis_client import (
+    create_cache_key,
+    get_cached_answer,
+    cache_answer
+)
+
 
 load_dotenv()
 
@@ -24,114 +30,168 @@ llm = ChatGroq(
 )
 
 
-# Tool 1: Analyze structured business datasets
+# Tool 1: Structured dataset analysis
 @tool
 def sql_analysis(question: str, file_id: str) -> str:
     """
-    Use this tool to analyze CSV, Excel, JSON or TSV
-    business datasets using SQL queries.
-
-    Input: Business question and uploaded dataset file ID.
-    Output: Business analysis and generated SQL query.
+    Analyze CSV, Excel, JSON and TSV datasets
+    using SQL queries.
     """
 
-    try:
-        answer, sql_query = analyze_dataset(question, file_id)
+    answer, sql_query = analyze_dataset(
+        question,
+        file_id
+    )
 
-        return (
-            f"Analysis:\n{answer}\n\n"
-            f"SQL Query:\n{sql_query}"
-        )
-
-    except Exception as error:
-        return f"SQL analysis failed: {error}"
+    return (
+        f"Analysis:\n{answer}\n\n"
+        f"SQL Query:\n{sql_query}"
+    )
 
 
-# Tool 2: Analyze PDF documents using RAG
+# Tool 2: PDF document analysis using RAG
 @tool
 def document_analysis(question: str, file_id: str) -> str:
     """
-    Use this tool to search and answer questions
-    from uploaded PDF documents using RAG.
-
-    Input: Business question and uploaded PDF file ID.
-    Output: Answer with source page numbers.
+    Analyze uploaded PDF documents using RAG.
     """
 
-    try:
-        UUID(file_id)
+    answer, sources = generate_response(
+        question,
+        file_id
+    )
 
-        answer, sources = generate_response(question, file_id)
+    return (
+        f"Answer:\n{answer}\n\n"
+        f"Source PDF Pages:\n{sources}"
+    )
 
-        return (
-            f"Answer:\n{answer}\n\n"
-            f"Source Pages:\n{sources}"
+
+# Identify the uploaded file type
+def get_file_extension(file_id):
+
+    supported_extensions = [
+        ".pdf",
+        ".csv",
+        ".xlsx",
+        ".xls",
+        ".json",
+        ".tsv"
+    ]
+
+    for extension in supported_extensions:
+
+        file_path = os.path.join(
+            "uploads",
+            file_id + extension
         )
 
-    except Exception as error:
-        return f"Document analysis failed: {error}"
+        if os.path.isfile(file_path):
+            return extension
 
-
-# Add tools to the agent
-tools = [
-    sql_analysis,
-    document_analysis
-]
-
-
-# Create the ReAct agent
-agent = create_react_agent(
-    model=llm,
-    tools=tools,
-    prompt="""
-You are an AI Business Analytics and Decision Support Agent.
-
-Your job is to help business managers analyze uploaded files
-and answer their business questions.
-
-Choose the correct tool based on the uploaded file:
-
-1. Use sql_analysis for structured datasets such as CSV,
-   Excel, JSON and TSV files.
-
-2. Use document_analysis for PDF documents.
-
-3. Use the tool output to prepare a clear and accurate answer.
-
-4. Do not invent figures or information.
-
-5. If a tool fails, explain the problem clearly.
-
-6. Use simple business language and organize answers
-   with headings, bullet points or tables when useful.
-
-7. If the selected tool fails, report its error clearly.
-   Do not switch to another tool just because the first tool failed.
-"""
-)
+    raise ValueError(
+        "Uploaded file not found. Please upload the file again."
+    )
 
 
 # Run the agent
 def run_agent(question, file_id):
 
-    if not question.strip():
+    if not question or not question.strip():
         raise ValueError("Please enter a question")
 
+    # Validate file ID
     try:
-        UUID(file_id)
-    except ValueError:
+        file_id = str(UUID(file_id))
+
+    except (ValueError, TypeError, AttributeError):
         raise ValueError("Invalid file ID")
 
-    result = agent.invoke({
-        "messages": [
-            {
-                "role": "user",
-                "content": (
-                    f"Uploaded file ID: {file_id}\n"
-                    f"User question: {question}"
-                )
-            }
-        ]
-    })
+    # Find the actual uploaded file type
+    extension = get_file_extension(file_id)
 
-    return result["messages"][-1].content
+    # Create a unique cache key
+    cache_key = create_cache_key(
+        file_id,
+        question
+    )
+
+    # Check Redis for an existing answer
+    cached_answer = get_cached_answer(cache_key)
+
+    if cached_answer is not None:
+
+        print("Redis cache hit")
+
+        return cached_answer
+
+    print("Redis cache miss")
+
+    # Give the agent only the correct tool
+    if extension == ".pdf":
+
+        available_tools = [document_analysis]
+        file_type = "PDF document"
+
+    else:
+
+        available_tools = [sql_analysis]
+        file_type = "structured dataset"
+
+    # Create the LangGraph agent
+    agent = create_react_agent(
+        model=llm,
+        tools=available_tools,
+        prompt=f"""
+You are an AI Business Analytics and Decision Support Agent.
+
+The uploaded file is a {file_type}.
+
+Your job is to answer the user's question using the available tool.
+
+IMPORTANT RULES:
+
+1. Use the available tool to answer the question.
+2. Call the tool only once.
+3. Do not invent information or figures.
+4. Use the tool result to prepare your final answer.
+5. If information is unavailable, clearly mention it.
+6. Use simple and professional business language.
+7. Organize the answer with headings, lists or tables when useful.
+"""
+    )
+
+    try:
+
+        result = agent.invoke(
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Uploaded file ID: {file_id}\n"
+                            f"User question: {question}"
+                        )
+                    }
+                ]
+            },
+            config={
+                "recursion_limit": 10
+            }
+        )
+
+        answer = result["messages"][-1].content
+
+        # Store the answer in Redis for future use
+        cache_answer(
+            cache_key,
+            answer
+        )
+
+        return answer
+
+    except Exception as error:
+
+        print("Agent execution error:", error)
+
+        raise

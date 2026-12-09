@@ -8,15 +8,18 @@ from backend.rag.vector_store import (
     get_overview_chunks
 )
 
+
 load_dotenv()
 
 if not os.getenv("GROQ_API_KEY"):
     raise ValueError("GROQ_API_KEY is missing from .env file")
 
 
-# Initialize the LLM
+# Initialize LLM
 llm = ChatGroq(
-    model="openai/gpt-oss-120b"
+    model="openai/gpt-oss-120b",
+    temperature=0,
+    max_tokens=1500
 )
 
 
@@ -26,20 +29,20 @@ def is_general_question(question):
     question = question.lower()
 
     general_phrases = [
-        "what is this pdf about",
         "what is this document about",
-        "what does this pdf contain",
+        "what is this pdf about",
         "what does this document contain",
-        "summarize this pdf",
+        "what does this pdf contain",
         "summarize this document",
+        "summarize this pdf",
         "give me a summary",
         "provide an overview",
         "give me an overview",
         "what are the contents",
         "what topics are covered",
+        "what are the main topics",
         "explain the document",
-        "tell me about this document",
-        "tell me what this contains"
+        "tell me about this document"
     ]
 
     return any(
@@ -48,111 +51,120 @@ def is_general_question(question):
     )
 
 
-# Generate an answer using RAG
+# Generate answer using RAG
 def generate_response(question, file_id):
 
-    # Retrieve relevant document chunks
+    # Select retrieval method
     if is_general_question(question):
+
         selected_chunks = get_overview_chunks(file_id)
 
     else:
+
         selected_chunks = search_chunks(
             question,
             file_id
         )
 
-    # Check whether relevant information exists
     if not selected_chunks:
+
         return (
             "I could not find relevant information "
             "in the uploaded document.",
             []
         )
 
-    # Prepare document context with page numbers
-    context = ""
+    # Prepare document context
+    context_parts = []
 
     for chunk in selected_chunks:
 
-        context += (
-            f"\nPage {chunk['page_number']}:\n"
-            f"{chunk['text']}\n"
+        context_parts.append(
+            f"PDF Page {chunk['page_number']}:\n"
+            f"{chunk['text']}"
         )
 
-    # LLM prompt
+    context = "\n\n".join(context_parts)
+
+    # Prepare prompt
     prompt = f"""
-You are an intelligent AI Business Analytics and
-Document Analysis Assistant.
+You are a reliable AI Document Analysis Assistant.
 
-Your role is to help business managers understand,
-analyze and extract useful insights from their
-uploaded business documents and reports.
+Answer the user's question using the supplied document context.
 
-Carefully understand the user's question and provide
-an accurate, relevant and meaningful answer based on
-the available document context.
+IMPORTANT RULES:
 
-INSTRUCTIONS:
+1. Use the supplied document context as your primary source.
 
-1. Understand the document context before answering.
-   Identify its subject, purpose, important topics,
-   sections and relevant information.
+2. For document overview questions, identify the major
+   sections, assignments, chapters or subjects covered.
 
-2. Answer according to the user's actual question.
-   Avoid generic answers when specific information
-   is requested.
+3. Give priority to the actual main content of the document.
+   Do not mistake administrative details for major topics.
 
-3. For general document questions, provide a meaningful
-   overview covering its purpose, major sections,
-   important topics and key information.
+4. Briefly explain each major topic using the available text.
 
-4. For specific questions, explain the relevant
-   information clearly and accurately.
+5. Use the original PDF page numbers provided in the context.
 
-5. If the user asks multiple questions, address
-   every part separately.
+6. Never guess page numbers or invent missing information.
 
-6. When numerical or business information is available,
-   present it clearly. Explain relevant figures, trends,
-   comparisons and relationships when supported by
-   the document.
+7. If a topic is mentioned but its details are unavailable,
+   clearly state that limitation.
 
-7. Do not invent facts, figures or conclusions.
-   Base your answers on the provided context.
-   Clearly distinguish reasonable interpretations
-   from information explicitly stated in the document.
+8. Do not invent titles, dates, figures, names or facts.
 
-8. If information is missing or insufficient,
-   mention the limitation instead of guessing.
+9. Clearly distinguish document information from
+   additional explanations based on general knowledge.
 
-9. Use headings, bullet points or tables whenever
-   they make the answer easier to understand.
+10. Do not claim to have read content that is not present
+    in the supplied context.
 
-10. Avoid unnecessary repetition and stay focused
-    on the user's question.
+11. If the context does not contain enough information,
+    explain what is missing.
 
-11. Include relevant source page numbers whenever
-    available.
-
-12. Maintain a professional, clear and helpful tone.
-    Use language that business managers can understand.
+12. Use clear headings, bullet points and tables
+    whenever useful.
 
 DOCUMENT CONTEXT:
+
 {context}
 
 USER QUESTION:
+
 {question}
 
-Provide a complete, accurate and well-organized answer.
+Provide an accurate and well-organized answer.
 """
 
-    # Generate the final answer
-    result = llm.invoke(prompt)
+    try:
 
-    # Collect source page numbers
+        result = llm.invoke(prompt)
+
+        answer = result.content
+
+    except Exception as error:
+
+        print("RAG generation error:", error)
+
+        error_message = str(error).lower()
+
+        if (
+            "rate_limit" in error_message
+            or "tokens per minute" in error_message
+        ):
+            raise ValueError(
+                "Groq rate limit reached. Please wait "
+                "before asking another question."
+            )
+
+        raise ValueError(
+            "Unable to generate an answer from the document."
+        )
+
+    # Collect source pages
     sources = sorted(set(
         chunk["page_number"]
         for chunk in selected_chunks
     ))
 
-    return result.content, sources
+    return answer, sources
