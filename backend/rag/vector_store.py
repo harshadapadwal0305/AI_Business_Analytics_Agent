@@ -22,7 +22,6 @@ def store_chunks(chunks, file_id):
     for index, chunk in enumerate(chunks):
 
         ids.append(f"{file_id}_{index}")
-
         documents.append(chunk["text"])
 
         metadatas.append({
@@ -75,21 +74,16 @@ def get_document_chunks(file_id):
 
 
 # Retrieve relevant chunks using semantic search
-def search_chunks(question, file_id, max_chunks=6):
+def search_chunks(question, file_id, max_chunks=8):
 
-    existing_chunks = vector_db.get(
-        where={"file_id": file_id},
-        include=[]
-    )
+    all_chunks = get_document_chunks(file_id)
 
-    total_chunks = len(existing_chunks["ids"])
-
-    if total_chunks == 0:
+    if not all_chunks:
         return []
 
     result = vector_db.query(
         query_texts=[question],
-        n_results=min(max_chunks, total_chunks),
+        n_results=min(max_chunks, len(all_chunks)),
         where={"file_id": file_id},
         include=["documents", "metadatas", "distances"]
     )
@@ -105,13 +99,13 @@ def search_chunks(question, file_id, max_chunks=6):
 
         selected_indexes.add(index)
 
+        # Include the previous chunk for additional context
         if index > 0:
             selected_indexes.add(index - 1)
 
-        if index + 1 < total_chunks:
+        # Include the next chunk for additional context
+        if index + 1 < len(all_chunks):
             selected_indexes.add(index + 1)
-
-    all_chunks = get_document_chunks(file_id)
 
     selected_chunks = [
         chunk
@@ -130,7 +124,6 @@ def get_overview_chunks(file_id, max_pages=20):
     if not all_chunks:
         return []
 
-    # Group chunks by their original PDF page
     page_chunks = {}
 
     for chunk in all_chunks:
@@ -144,7 +137,6 @@ def get_overview_chunks(file_id, max_pages=20):
 
     page_numbers = sorted(page_chunks.keys())
 
-    # Select pages distributed across the document
     if len(page_numbers) > max_pages:
 
         selected_pages = []
@@ -162,7 +154,6 @@ def get_overview_chunks(file_id, max_pages=20):
 
         selected_pages = page_numbers
 
-    # Take the first chunk from each selected page
     overview_chunks = []
 
     for page_number in selected_pages:
@@ -171,8 +162,7 @@ def get_overview_chunks(file_id, max_pages=20):
             key=lambda item: item["chunk_index"]
         )
 
-        overview_chunks.append(
-            page_chunks[page_number][0]
-        )
+        # Include all chunks from each selected page
+        overview_chunks.extend(page_chunks[page_number])
 
     return overview_chunks

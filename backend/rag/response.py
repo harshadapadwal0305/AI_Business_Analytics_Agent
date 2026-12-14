@@ -23,7 +23,10 @@ llm = ChatGroq(
 )
 
 
-# Identify general document questions
+# --------------------------------------------------
+# 1. Identify general document questions
+# --------------------------------------------------
+
 def is_general_question(question):
 
     question = question.lower()
@@ -42,7 +45,10 @@ def is_general_question(question):
         "what topics are covered",
         "what are the main topics",
         "explain the document",
-        "tell me about this document"
+        "tell me about this document",
+        "describe this document",
+        "document summary",
+        "pdf summary"
     ]
 
     return any(
@@ -51,8 +57,14 @@ def is_general_question(question):
     )
 
 
-# Generate answer using RAG
+# --------------------------------------------------
+# 2. Generate answer using RAG
+# --------------------------------------------------
+
 def generate_response(question, file_id):
+
+    if not question or not question.strip():
+        raise ValueError("Please enter a question.")
 
     # Select retrieval method
     if is_general_question(question):
@@ -70,7 +82,8 @@ def generate_response(question, file_id):
 
         return (
             "I could not find relevant information "
-            "in the uploaded document.",
+            "in the uploaded document. Please try "
+            "asking the question differently.",
             []
         )
 
@@ -88,59 +101,80 @@ def generate_response(question, file_id):
 
     # Prepare prompt
     prompt = f"""
-You are a reliable AI Document Analysis Assistant.
+You are an AI Document Analysis Assistant.
 
-Answer the user's question using the supplied document context.
+Your task is to understand and explain uploaded PDF documents.
 
-IMPORTANT RULES:
-
-1. Use the supplied document context as your primary source.
-
-2. For document overview questions, identify the major
-   sections, assignments, chapters or subjects covered.
-
-3. Give priority to the actual main content of the document.
-   Do not mistake administrative details for major topics.
-
-4. Briefly explain each major topic using the available text.
-
-5. Use the original PDF page numbers provided in the context.
-
-6. Never guess page numbers or invent missing information.
-
-7. If a topic is mentioned but its details are unavailable,
-   clearly state that limitation.
-
-8. Do not invent titles, dates, figures, names or facts.
-
-9. Clearly distinguish document information from
-   additional explanations based on general knowledge.
-
-10. Do not claim to have read content that is not present
-    in the supplied context.
-
-11. If the context does not contain enough information,
-    explain what is missing.
-
-12. Use clear headings, bullet points and tables
-    whenever useful.
-
-DOCUMENT CONTEXT:
-
-{context}
+The document may contain:
+- Business reports
+- Company information
+- Financial reports
+- Research papers
+- Educational material
+- Assignments
+- Manuals
+- Policies
+- General documents
 
 USER QUESTION:
-
 {question}
 
-Provide an accurate and well-organized answer.
+DOCUMENT CONTEXT:
+{context}
+
+IMPORTANT INSTRUCTIONS:
+
+1. Answer using the supplied document context.
+
+2. First understand what the user is asking.
+   Do not assume every question is about an assignment,
+   chapter or section.
+
+3. For general document questions:
+   - Explain what the document is about.
+   - Identify its major topics and sections.
+   - Explain the important information briefly.
+   - Avoid focusing only on introductory or administrative details.
+
+4. For specific questions:
+   - Answer the exact question.
+   - Include relevant details from the document.
+   - Do not provide an unrelated document summary.
+
+5. For business documents:
+   - Explain relevant business information clearly.
+   - Identify important figures, findings and observations.
+   - Do not invent financial calculations.
+
+6. For educational documents:
+   - Explain concepts in simple language.
+   - Identify relevant assignments or chapters only when asked.
+
+7. Use original PDF page numbers provided in the context.
+
+8. Never invent information, figures, dates, titles or page numbers.
+
+9. If information is unavailable, clearly explain that
+   the supplied document context does not contain it.
+
+10. If the question asks for information beyond the document,
+    distinguish general knowledge from document facts.
+
+11. Use headings, bullet points and tables when useful.
+
+12. Never expose internal file IDs or technical retrieval details.
+
+Provide a clear, relevant and accurate answer.
 """
 
     try:
 
         result = llm.invoke(prompt)
 
-        answer = result.content
+        answer = result.content.strip()
+
+        if not answer:
+            raise ValueError("The AI returned an empty answer.")
 
     except Exception as error:
 
@@ -151,7 +185,9 @@ Provide an accurate and well-organized answer.
         if (
             "rate_limit" in error_message
             or "tokens per minute" in error_message
+            or "429" in error_message
         ):
+
             raise ValueError(
                 "Groq rate limit reached. Please wait "
                 "before asking another question."

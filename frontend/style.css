@@ -1,0 +1,1671 @@
+
+/* =========================================================
+   BIZANALYTICS AI
+   Professional Business Analytics Dashboard
+   Navy Blue + White + Teal
+========================================================= */
+
+/* ===================== 1. GLOBAL ===================== */
+
+:root {
+    --primary: #176B87;
+    --primary-dark: #12556D;
+    --primary-light: #EAF3F7;
+
+    --navy: #173B5E;
+    --navy-dark: #102C46;
+    --navy-light: #244C6D;
+
+    --background: #F3F6F9;
+    --surface: #FFFFFF;
+
+    --text: #263648;
+    --muted: #718096;
+    --border: #DCE4EC;
+
+    --success: #23845D;
+    --danger: #C74747;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+    line-height: 1.5;
+}
+
+button,
+input {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+.dashboard {
+    display: flex;
+    min-height: 100vh;
+}
+
+
+/* ===================== 2. SIDEBAR ===================== */
+
+.sidebar {
+    width: 255px;
+    min-width: 255px;
+    background: var(--navy-dark);
+    color: #FFFFFF;
+    padding: 27px 17px 20px;
+
+    display: flex;
+    flex-direction: column;
+
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+
+    border-right: 1px solid #29445F;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 0 5px;
+    margin-bottom: 43px;
+}
+
+.brand-icon {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    background: var(--primary);
+    color: #FFFFFF;
+    border-radius: 9px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.brand-text {
+    min-width: 0;
+}
+
+.brand-text h2 {
+    color: #FFFFFF;
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.brand-text span {
+    color: #65B6C5;
+}
+
+.brand-text p {
+    color: #A9BDCF;
+    font-size: 9px;
+    margin-top: 5px;
+    white-space: nowrap;
+}
+
+.menu-heading {
+    color: #91A5B8;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 1.4px;
+    padding: 0 12px;
+    margin-bottom: 14px;
+}
+
+.sidebar-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.menu-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 11px 13px;
+
+    text-decoration: none;
+    color: #C0CFDD;
+    font-size: 13px;
+    font-weight: 550;
+
+    border-radius: 7px;
+    transition: background 0.15s ease;
+}
+
+.menu-link .menu-icon {
+    width: 21px;
+    min-width: 21px;
+    font-size: 18px;
+    text-align: center;
+}
+
+.menu-link:hover {
+    background: #1B3D5B;
+    color: #FFFFFF;
+}
+
+.menu-link.active {
+    background: #244B6D;
+    color: #83D0D8;
+    font-weight: 650;
+    border-left: 3px solid #55AFC0;
+    padding-left: 10px;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    border-top: 1px solid #29445F;
+    padding: 18px 8px 0;
+}
+
+.sidebar-info {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 11px;
+    color: #D6E3ED;
+    margin-bottom: 9px;
+}
+
+.sidebar-bottom p {
+    color: #91A8BC;
+    font-size: 10px;
+    margin-top: 5px;
+}
+
+
+/* ===================== 3. MAIN CONTENT ===================== */
+
+/*
+   All main sections are arranged vertically.
+   This puts Analytics below Dataset Information
+   and AI Assistant below the Analytics section.
+*/
+
+.main-content {
+    width: calc(100% - 255px);
+    min-width: 0;
+    min-height: 100vh;
+    margin-left: 255px;
+    padding: 25px 30px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+
+    background: var(--background);
+}
+
+.main-content > * {
+    width: 100%;
+    min-width: 0;
+}
+
+.top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 17px;
+    border-bottom: 1px solid var(--border);
+}
+
+.breadcrumb {
+    font-size: 10px;
+    color: #8191A3;
+    margin-bottom: 5px;
+}
+
+.top-header h1 {
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: -0.6px;
+    color: var(--navy-dark);
+    margin-bottom: 4px;
+}
+
+.header-description {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 13px;
+
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+
+    font-size: 10px;
+    font-weight: 600;
+    color: #34536D;
+    white-space: nowrap;
+}
+
+
+/* ===================== 4. SECTION HEADINGS ===================== */
+
+.dashboard-section {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    scroll-margin-top: 20px;
+}
+
+.workspace-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.workspace-heading h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--navy-dark);
+}
+
+.workspace-heading p {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 11px;
+}
+
+.section-heading h2 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--navy-dark);
+    margin-bottom: 3px;
+}
+
+.section-heading p {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+/* Keep the existing overview visibility setting */
+#overview-section {
+    display: none;
+}
+
+
+/* ===================== 5. COMMON CARDS ===================== */
+
+.content-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 17px;
+    min-width: 0;
+}
+
+
+/* ===================== 6. UPLOAD SECTION ===================== */
+
+#upload-section {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#upload-section .section-heading {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(125deg, #102C46, #174B69);
+    padding: 12px 17px;
+    min-height: 58px;
+    box-sizing: border-box;
+    border-radius: 9px;
+    border: none;
+    margin-bottom: 0;
+    box-shadow: 0 5px 15px rgba(16, 44, 70, 0.10);
+}
+
+#upload-section .section-heading::after {
+    content: "";
+    position: absolute;
+    width: 115px;
+    height: 115px;
+    right: -28px;
+    top: -48px;
+    border: 1px solid rgba(101, 182, 197, 0.35);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 15px rgba(101, 182, 197, 0.06),
+        0 0 0 30px rgba(101, 182, 197, 0.04);
+}
+
+#upload-section .section-heading h2 {
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 3px;
+    position: relative;
+    z-index: 1;
+}
+
+#upload-section .section-heading p {
+    color: #D3E2EF;
+    font-size: 10px;
+    position: relative;
+    z-index: 1;
+}
+
+.upload-card {
+    background: #FFFFFF;
+    border: 1px solid #E1E8EF;
+    border-radius: 13px;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(16, 44, 70, 0.045);
+}
+
+.drop-area {
+    border: 2px dashed #C5D9E3;
+    background: #F8FBFD;
+    border-radius: 12px;
+    padding: 25px 18px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 9px 15px;
+
+    text-align: center;
+    transition: all 0.25s ease;
+}
+
+.drop-area:hover {
+    background: #F0F7FA;
+    border-color: #4B9CAF;
+}
+
+.drop-area.drag-over {
+    border-color: var(--primary-dark);
+    background: #EAF3F7;
+}
+
+.upload-icon {
+    width: 37px;
+    height: 37px;
+    background: #E5F1F5;
+    color: var(--primary-dark);
+    border-radius: 8px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 21px;
+}
+
+.drop-area h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--navy-dark);
+    margin-bottom: 6px;
+}
+
+.drop-area > p:not(.supported-formats):not(.upload-limit) {
+    font-size: 10px;
+    color: var(--muted);
+    margin: 0;
+}
+
+.drop-area .supported-formats,
+.drop-area .upload-limit {
+    width: 100%;
+    font-size: 9px;
+    color: #91A0AF;
+    margin: 0;
+}
+
+.drop-area .supported-formats {
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.secondary-button,
+.primary-button {
+    border-radius: 6px;
+    padding: 9px 15px;
+    font-size: 10px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.secondary-button {
+    background: #FFFFFF;
+    color: var(--primary-dark);
+    border: 1px solid #B7C9D5;
+}
+
+.secondary-button:hover {
+    background: var(--primary-light);
+    border-color: var(--primary);
+}
+
+.primary-button {
+    background: var(--primary);
+    color: #FFFFFF;
+    border: 1px solid var(--primary);
+}
+
+.primary-button:hover {
+    background: var(--primary-dark);
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+#upload-section #browse-button {
+    background: #FFFFFF;
+    color: var(--primary);
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    padding: 9px 20px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+#upload-section #browse-button:hover {
+    background: #EAF4F7;
+}
+
+.selected-file {
+    margin-top: 10px;
+    padding: 11px;
+    border: 1px solid var(--border);
+    background: #FCFDFE;
+    border-radius: 8px;
+
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.file-icon {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    background: var(--primary-light);
+    color: var(--primary-dark);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 7px;
+    font-size: 18px;
+}
+
+.file-information {
+    flex: 1;
+    min-width: 0;
+}
+
+.file-information h4 {
+    font-size: 11px;
+    font-weight: 650;
+    margin-bottom: 3px;
+    overflow-wrap: anywhere;
+}
+
+.file-information p {
+    font-size: 9px;
+    color: var(--muted);
+}
+
+#upload-section #upload-button {
+    background: linear-gradient(135deg, #176B87, #205B79);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 22px;
+    font-weight: 600;
+    box-shadow: 0 3px 9px rgba(23, 107, 135, 0.15);
+    transition: all 0.2s ease;
+}
+
+#upload-section #upload-button:hover {
+    background: #12566D;
+    transform: translateY(-1px);
+}
+
+#upload-section #upload-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+#upload-section #upload-message {
+    font-size: 12px;
+    margin-top: 10px;
+}
+
+
+/* ===================== 7. DATASET INFORMATION ===================== */
+
+#dataset-section .dataset-card {
+    background: #FFFFFF;
+    border: 1px solid #E1E8EF;
+    border-radius: 12px;
+    padding: 17px;
+    box-shadow: 0 3px 12px rgba(16, 44, 70, 0.045);
+}
+
+.dataset-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 13px;
+}
+
+.dataset-header h3 {
+    font-size: 16px;
+    color: var(--navy-dark);
+    margin-bottom: 3px;
+    overflow-wrap: anywhere;
+}
+
+.dataset-header p {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.dataset-status {
+    background: #EAF5EF;
+    color: #23764F;
+    padding: 6px 10px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.dataset-details {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 15px;
+}
+
+#dataset-section .detail-item {
+    background: #F7FAFC;
+    border: 1px solid #E8EEF3;
+    border-radius: 9px;
+    padding: 13px;
+    min-width: 0;
+    transition: all 0.2s ease;
+}
+
+#dataset-section .detail-item:hover {
+    border-color: #B8D7E1;
+    background: #F1F8FA;
+}
+
+#dataset-section .detail-item h4 {
+    color: #7A8B9C;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#dataset-section .detail-item p,
+#dataset-section .detail-item span {
+    color: var(--navy);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.detail-item p {
+    color: var(--muted);
+    font-size: 9px;
+    margin-bottom: 5px;
+}
+
+.detail-item h3 {
+    color: var(--navy);
+    font-size: 16px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.columns-section {
+    margin-top: 15px;
+}
+
+.columns-section h3 {
+    font-size: 14px;
+    font-weight: 650;
+    margin-bottom: 9px;
+    color: var(--navy-dark);
+}
+
+.columns-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.column-tag {
+    background: #EAF3F7;
+    color: #205B76;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    border: 1px solid #D7E5ED;
+    overflow-wrap: anywhere;
+}
+
+
+/* ===================== 8. ANALYTICS KPI CARDS ===================== */
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.kpi-card,
+#analytics-section .analytics-card,
+#analytics-section .stat-card {
+    background: #FFFFFF;
+    border: 1px solid #E1E8EF;
+    border-radius: 11px;
+    padding: 15px;
+    min-width: 0;
+    box-shadow: 0 3px 12px rgba(16, 44, 70, 0.045);
+    transition: all 0.2s ease;
+}
+
+.kpi-card:hover,
+#analytics-section .analytics-card:hover,
+#analytics-section .stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(16, 44, 70, 0.08);
+}
+
+.kpi-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+    color: #718096;
+    font-size: 10px;
+    margin-bottom: 10px;
+}
+
+.kpi-icon {
+    width: 29px;
+    height: 29px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+}
+
+.blue-icon {
+    background: #EAF3F7;
+    color: #176B87;
+}
+
+.purple-icon {
+    background: #EEF1F6;
+    color: #536B8A;
+}
+
+.orange-icon {
+    background: #F8F1E8;
+    color: #A8793E;
+}
+
+.kpi-card h2 {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -0.4px;
+    color: var(--navy-dark);
+    margin-bottom: 3px;
+    overflow-wrap: anywhere;
+}
+
+.kpi-card > p {
+    color: #91A0AF;
+    font-size: 10px;
+}
+
+#analytics-section #total-rows,
+#analytics-section #total-columns,
+#analytics-section #total-missing {
+    color: var(--navy);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* ===================== 9. ANALYTICS CHARTS ===================== */
+
+/*
+   IMPORTANT:
+   Desktop: two equal chart columns.
+   Each chart occupies only its own column.
+*/
+
+#analytics-section {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+#analytics-section .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    width: 100%;
+    min-width: 0;
+    align-items: stretch;
+}
+
+#analytics-section .chart-card {
+    display: block;
+    grid-column: auto;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+
+    padding: 17px;
+    background: #FFFFFF;
+    border: 1px solid #E1E8EF;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(16, 44, 70, 0.045);
+}
+
+#analytics-section .chart-heading {
+    margin-bottom: 12px;
+}
+
+#analytics-section .chart-heading h3 {
+    color: var(--navy);
+    font-size: 14px;
+    font-weight: 650;
+    margin-bottom: 4px;
+}
+
+#analytics-section .chart-heading p {
+    color: var(--muted);
+    font-size: 11px;
+    margin: 0;
+}
+
+#analytics-section .chart-container {
+    position: relative;
+    width: 100%;
+    height: 260px;
+    min-width: 0;
+    background: #FFFFFF;
+    border-radius: 8px;
+}
+
+#analytics-section .chart-container canvas {
+    display: block;
+    max-width: 100%;
+}
+
+#analytics-section #analytics-message {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+
+/* ===================== 10. AI ASSISTANT ===================== */
+
+/* AI Assistant comes after Analytics and uses full width. */
+
+#chat-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: static;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    margin-top: 2px;
+}
+
+#chat-section .section-heading {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(125deg, #102C46, #174B69);
+    padding: 18px 20px;
+    border-radius: 10px;
+    margin-bottom: 0;
+    border: none;
+    box-shadow: 0 5px 15px rgba(16, 44, 70, 0.10);
+}
+
+#chat-section .section-heading::after {
+    content: "";
+    position: absolute;
+    width: 115px;
+    height: 115px;
+    right: -28px;
+    top: -48px;
+    border: 1px solid rgba(101, 182, 197, 0.35);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 15px rgba(101, 182, 197, 0.06),
+        0 0 0 30px rgba(101, 182, 197, 0.04);
+}
+
+#chat-section .section-heading h2 {
+    color: #FFFFFF;
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    position: relative;
+    z-index: 1;
+}
+
+#chat-section .section-heading p {
+    color: #D3E2EF;
+    font-size: 11px;
+    position: relative;
+    z-index: 1;
+}
+
+.chat-status {
+    background: #EAF5EF;
+    color: #23764F;
+    border-radius: 5px;
+    padding: 6px 9px;
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+#chat-section .chat-card {
+    width: 100%;
+    min-width: 0;
+    min-height: 400px;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 18px;
+    background: #FFFFFF;
+    border: 1px solid #E0E8EF;
+    border-radius: 12px;
+    box-shadow: 0 5px 20px rgba(16, 44, 70, 0.07);
+}
+
+#chat-section .chat-messages {
+    flex: 1;
+    min-height: 220px;
+    max-height: 480px;
+    overflow-y: auto;
+
+    background: #F5F8FB;
+    border: 1px solid #EAF0F5;
+    border-radius: 11px;
+    padding: 20px 15px;
+}
+
+.chat-welcome,
+#chat-section .chat-welcome {
+    text-align: center;
+    padding: 48px 16px;
+}
+
+.assistant-icon,
+#chat-section .assistant-icon {
+    width: 58px;
+    height: 58px;
+    background: linear-gradient(145deg, #DDF1F3, #EAF3F8);
+    color: var(--primary);
+    border: 1px solid #D5E9EE;
+    border-radius: 15px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    margin: 0 auto 18px;
+    font-size: 24px;
+    box-shadow: 0 5px 15px rgba(23, 107, 135, 0.12);
+}
+
+#chat-section .chat-welcome h3 {
+    color: var(--navy);
+    font-size: 17px;
+    font-weight: 650;
+    margin-bottom: 10px;
+}
+
+#chat-section .chat-welcome p {
+    color: #748397;
+    font-size: 12px;
+    line-height: 1.9;
+    max-width: 320px;
+    margin: 0 auto;
+}
+
+.chat-message,
+#chat-section .chat-message {
+    max-width: 92%;
+    padding: 14px 16px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+
+    font-size: 12px;
+    line-height: 1.8;
+
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    box-shadow: 0 2px 5px rgba(16, 44, 70, 0.035);
+}
+
+.user-message,
+#chat-section .user-message {
+    background: linear-gradient(135deg, #E5F2F7, #DCEEF4);
+    color: #174D68;
+    margin-left: auto;
+    border: 1px solid #D1E6EE;
+    border-radius: 12px 12px 3px 12px;
+}
+
+.assistant-message,
+#chat-section .assistant-message {
+    background: #FFFFFF;
+    color: #293B4D;
+    margin-right: auto;
+    border: 1px solid #E2EAF0;
+    border-radius: 12px 12px 12px 3px;
+}
+
+#chat-section .chat-form {
+    display: flex;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    margin-top: 12px;
+}
+
+#chat-section .chat-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 15px;
+
+    background: #F9FBFD;
+    border: 1px solid #DCE5ED;
+    border-radius: 10px;
+
+    outline: none;
+    font-size: 12px;
+    color: var(--text);
+    transition: all 0.2s ease;
+}
+
+#chat-section .chat-form input:focus {
+    background: #FFFFFF;
+    border-color: #3B91A7;
+    box-shadow: 0 0 0 3px rgba(59, 145, 167, 0.12);
+}
+
+#chat-section .chat-form input::placeholder {
+    color: #A3AFB9;
+}
+
+#chat-section .chat-form button {
+    background: linear-gradient(135deg, #176B87, #205B79);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 0 21px;
+    min-width: 85px;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 3px 9px rgba(23, 107, 135, 0.17);
+    transition: all 0.2s ease;
+}
+
+#chat-section .chat-form button:hover {
+    background: linear-gradient(135deg, #12566D, #174B69);
+    transform: translateY(-1px);
+}
+
+#chat-section .chat-form button:active {
+    transform: translateY(0);
+}
+
+#chat-section .chat-form button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#chat-section .chat-hint {
+    color: #8998A8;
+    font-size: 10px;
+    letter-spacing: 0.1px;
+    text-align: center;
+    margin-top: 11px;
+}
+
+
+/* ===================== 11. MESSAGES AND FOOTER ===================== */
+
+.message-area {
+    font-size: 11px;
+    margin-top: 10px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.message-success {
+    color: var(--success);
+}
+
+.message-error {
+    color: var(--danger);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    background: #24A875;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.dashboard-footer {
+    width: 100%;
+    border-top: 1px solid var(--border);
+    padding: 13px 0;
+    color: #91A0AF;
+    font-size: 9px;
+    margin-top: 2px;
+}
+
+
+/* ===================== 12. SCROLLBARS ===================== */
+
+.chat-messages::-webkit-scrollbar {
+    width: 5px;
+}
+
+.chat-messages::-webkit-scrollbar-thumb {
+    background: #CCD9E5;
+    border-radius: 5px;
+}
+
+.chat-messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+
+/* ===================== 13. ACCESSIBILITY ===================== */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+
+/* ===================== 14. TABLET RESPONSIVENESS ===================== */
+
+@media (max-width: 1100px) {
+
+    .main-content {
+        padding: 22px 20px;
+    }
+
+    .dataset-details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #analytics-section .charts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #analytics-section .chart-container {
+        height: 240px;
+    }
+
+    #chat-section .chat-card {
+        min-height: 400px;
+    }
+}
+
+
+/* ===================== 15. MOBILE RESPONSIVENESS ===================== */
+
+@media (max-width: 750px) {
+
+    .sidebar {
+        width: 70px;
+        min-width: 70px;
+        padding: 18px 8px;
+    }
+
+    .brand {
+        justify-content: center;
+        padding: 0;
+        margin-bottom: 35px;
+    }
+
+    .brand-text,
+    .menu-heading,
+    .sidebar-bottom {
+        display: none;
+    }
+
+    .menu-link {
+        justify-content: center;
+        padding: 12px 5px;
+        font-size: 0;
+    }
+
+    .menu-link .menu-icon {
+        font-size: 19px;
+    }
+
+    .main-content {
+        width: calc(100% - 70px);
+        margin-left: 70px;
+        padding: 18px 13px;
+        gap: 15px;
+    }
+
+    .top-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .top-header h1 {
+        font-size: 20px;
+    }
+
+    .dataset-details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Two charts are easier to read vertically on small screens */
+    #analytics-section .charts-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #analytics-section .chart-container {
+        height: 260px;
+    }
+
+    .drop-area {
+        flex-direction: column;
+    }
+
+    .selected-file {
+        flex-wrap: wrap;
+    }
+
+    .selected-file .primary-button {
+        width: 100%;
+    }
+
+    #chat-section .chat-card {
+        min-height: 350px;
+    }
+
+    #chat-section .chat-messages {
+        min-height: 200px;
+    }
+}
+
+
+/* ===================== 16. SMALL MOBILE SCREENS ===================== */
+
+@media (max-width: 450px) {
+
+    .dataset-details,
+    .kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .chat-message {
+        max-width: 100%;
+    }
+
+    .content-card {
+        padding: 13px;
+    }
+
+    .chat-form {
+        flex-direction: column;
+    }
+
+    .chat-form button {
+        padding: 11px;
+    }
+
+    .dataset-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .drop-area {
+        padding: 20px 12px;
+    }
+}
+
+/* ==========================================
+   AI ASSISTANT - IMPROVED WELCOME SCREEN
+========================================== */
+
+#chat-section .chat-welcome {
+    padding: 35px 18px;
+    text-align: center;
+}
+
+#chat-section .chat-eyebrow {
+    color: #176B87;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: 1.8px;
+    margin-bottom: 12px;
+}
+
+#chat-section .chat-welcome h3 {
+    color: #173B5E;
+    font-size: 21px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+#chat-section .welcome-description {
+    max-width: 430px;
+    margin: 0 auto;
+    color: #748397;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+/* Suggested questions */
+
+#chat-section .suggestion-area {
+    max-width: 560px;
+    margin: 25px auto 0;
+}
+
+#chat-section .suggestion-heading {
+    color: #526579;
+    font-size: 10px;
+    font-weight: 650;
+    margin-bottom: 12px;
+}
+
+#chat-section .suggestion-chips {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+#chat-section .suggestion-chip {
+    background: #FFFFFF;
+    color: #205B76;
+    border: 1px solid #D6E5EC;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 550;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+#chat-section .suggestion-chip:hover:not(:disabled) {
+    background: #EAF4F7;
+    border-color: #65B6C5;
+    color: #12566D;
+    transform: translateY(-2px);
+    box-shadow: 0 3px 9px rgba(23, 107, 135, 0.08);
+}
+
+#chat-section .suggestion-chip:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+#chat-section .suggestion-chip:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Welcome screen bottom note */
+
+#chat-section .welcome-note {
+    color: #8998A8;
+    font-size: 10px;
+    margin-top: 22px;
+    line-height: 1.6;
+}
+
+/* ==========================================
+   RESPONSIVE WELCOME SCREEN
+========================================== */
+
+@media (max-width: 750px) {
+
+    #chat-section .chat-welcome {
+        padding: 28px 10px;
+    }
+
+    #chat-section .chat-welcome h3 {
+        font-size: 18px;
+    }
+
+    #chat-section .suggestion-chips {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #chat-section .suggestion-chip {
+        width: 100%;
+        text-align: left;
+    }
+
+}
+
+@media (max-width: 450px) {
+
+    #chat-section .chat-welcome {
+        padding: 22px 5px;
+    }
+
+    #chat-section .chat-welcome h3 {
+        font-size: 17px;
+    }
+
+    #chat-section .welcome-description {
+        font-size: 11px;
+    }
+
+}
+
+
+/* ==========================================
+   17. AI ASSISTANT - MARKDOWN FORMATTING
+========================================== */
+
+/* Correct spacing and text rendering */
+#chat-section .assistant-message {
+    white-space: normal;
+    max-width: 96%;
+    line-height: 1.75;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+/* Paragraphs */
+#chat-section .assistant-message p {
+    margin: 0 0 12px;
+    line-height: 1.75;
+}
+
+#chat-section .assistant-message p:last-child {
+    margin-bottom: 0;
+}
+
+/* Main headings */
+#chat-section .assistant-message h1,
+#chat-section .assistant-message h2 {
+    color: #173B5E;
+    font-weight: 700;
+    line-height: 1.4;
+    margin: 20px 0 10px;
+}
+
+#chat-section .assistant-message h1 {
+    font-size: 19px;
+}
+
+#chat-section .assistant-message h2 {
+    font-size: 17px;
+}
+
+/* Smaller headings */
+#chat-section .assistant-message h3,
+#chat-section .assistant-message h4 {
+    color: #205B76;
+    font-weight: 650;
+    line-height: 1.45;
+    margin: 16px 0 8px;
+}
+
+#chat-section .assistant-message h3 {
+    font-size: 15px;
+}
+
+#chat-section .assistant-message h4 {
+    font-size: 13px;
+}
+
+/* Remove unnecessary top spacing */
+#chat-section .assistant-message > :first-child {
+    margin-top: 0;
+}
+
+/* Bold text */
+#chat-section .assistant-message strong {
+    color: #173B5E;
+    font-weight: 700;
+}
+
+/* Bullet and numbered lists */
+#chat-section .assistant-message ul,
+#chat-section .assistant-message ol {
+    margin: 9px 0 14px;
+    padding-left: 25px;
+}
+
+#chat-section .assistant-message li {
+    padding-left: 3px;
+    margin-bottom: 7px;
+    line-height: 1.7;
+}
+
+#chat-section .assistant-message li:last-child {
+    margin-bottom: 0;
+}
+
+/* Nested lists */
+#chat-section .assistant-message li ul,
+#chat-section .assistant-message li ol {
+    margin: 7px 0;
+}
+
+/* Tables */
+#chat-section .assistant-message table {
+    display: block;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    margin: 14px 0 18px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#chat-section .assistant-message th,
+#chat-section .assistant-message td {
+    border: 1px solid #DCE5ED;
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+    min-width: 100px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#chat-section .assistant-message th:first-child,
+#chat-section .assistant-message td:first-child {
+    min-width: 125px;
+}
+
+#chat-section .assistant-message th {
+    background: #EAF3F7;
+    color: #173B5E;
+    font-weight: 700;
+}
+
+#chat-section .assistant-message tr:nth-child(even) td {
+    background: #F8FAFC;
+}
+
+/* Inline code */
+#chat-section .assistant-message :not(pre) > code {
+    background: #EAF3F7;
+    color: #12566D;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+}
+
+/* Code blocks and pseudocode */
+#chat-section .assistant-message pre {
+    background: #102C46;
+    color: #EAF3F7;
+    padding: 15px;
+    margin: 12px 0 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    max-width: 100%;
+    line-height: 1.65;
+    font-size: 12px;
+    white-space: pre;
+}
+
+#chat-section .assistant-message pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border-radius: 0;
+    font-family: Consolas, monospace;
+    font-size: inherit;
+    white-space: pre;
+    overflow-wrap: normal;
+}
+
+/* Blockquotes */
+#chat-section .assistant-message blockquote {
+    border-left: 3px solid #65B6C5;
+    background: #F3F8FA;
+    color: #526579;
+    padding: 10px 14px;
+    margin: 12px 0;
+    border-radius: 0 6px 6px 0;
+}
+
+/* Links */
+#chat-section .assistant-message a {
+    color: #176B87;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+
+/* Horizontal separators */
+#chat-section .assistant-message hr {
+    border: none;
+    border-top: 1px solid #DCE5ED;
+    margin: 17px 0;
+}
+
+/* Images, if returned in Markdown */
+#chat-section .assistant-message img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 7px;
+}
+
+/* Mobile formatting */
+@media (max-width: 750px) {
+
+    #chat-section .assistant-message {
+        max-width: 100%;
+        font-size: 12px;
+    }
+
+    #chat-section .assistant-message table {
+        font-size: 11px;
+    }
+
+    #chat-section .assistant-message th,
+    #chat-section .assistant-message td {
+        padding: 8px;
+    }
+
+    #chat-section .assistant-message pre {
+        font-size: 11px;
+    }
+
+}
