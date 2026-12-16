@@ -2,6 +2,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel
 
 from sqlalchemy import (
@@ -107,15 +108,13 @@ def upload_dataset(file: UploadFile = File(...)):
             detail="Unsupported file format"
         )
 
-    # Generate a unique ID for every uploaded file
     file_id = str(uuid.uuid4())
-
-    file_name = file_id + extension
-    file_path = os.path.join(UPLOAD_FOLDER, file_name)
+    stored_name = file_id + extension
+    file_path = os.path.join(UPLOAD_FOLDER, stored_name)
 
     try:
 
-        # Save uploaded file in small chunks
+        # Save the uploaded file
         file_size = 0
 
         with open(file_path, "wb") as buffer:
@@ -137,17 +136,17 @@ def upload_dataset(file: UploadFile = File(...)):
 
                 buffer.write(chunk)
 
-        # Check empty files
         if file_size == 0:
             raise HTTPException(
                 status_code=400,
                 detail="Uploaded file is empty"
             )
 
-        # ------------------------------------------
-        # PDF PROCESSING USING RAG
-        # ------------------------------------------
+        file_size_mb = round(
+            file_size / (1024 * 1024), 2
+        )
 
+        # Process PDF documents using RAG
         if extension == ".pdf":
 
             pages = read_pdf_pages(file_path)
@@ -171,16 +170,11 @@ def upload_dataset(file: UploadFile = File(...)):
             return {
                 "Message": "PDF uploaded successfully",
                 "File ID": file_id,
-                "File Size (MB)": round(
-                    file_size / (1024 * 1024), 2
-                ),
+                "File Size (MB)": file_size_mb,
                 "Chunks Stored": len(chunks)
             }
 
-        # ------------------------------------------
-        # STRUCTURED DATASET PROCESSING
-        # ------------------------------------------
-
+        # Process CSV, Excel, JSON and TSV datasets
         data = read_dataset(file_path)
 
         if data.empty or len(data.columns) == 0:
@@ -189,7 +183,6 @@ def upload_dataset(file: UploadFile = File(...)):
                 detail="Dataset contains no records"
             )
 
-        # Create a unique PostgreSQL table name
         table_name = "dataset_" + file_id.replace("-", "")
 
         # Store dataset in PostgreSQL
@@ -204,9 +197,7 @@ def upload_dataset(file: UploadFile = File(...)):
         return {
             "Message": "Dataset uploaded successfully",
             "File ID": file_id,
-            "File Size (MB)": round(
-                file_size / (1024 * 1024), 2
-            ),
+            "File Size (MB)": file_size_mb,
             "Rows": len(data),
             "Columns": list(data.columns),
             "Missing Values": data.isnull().sum().to_dict()
@@ -243,6 +234,74 @@ def upload_dataset(file: UploadFile = File(...)):
 
     finally:
         file.file.close()
+
+
+# --------------------------------------------------
+# DATASET PREVIEW API
+# --------------------------------------------------
+
+@app.get("/dataset_preview/{file_id}")
+def dataset_preview(file_id: str):
+
+    # Validate file ID
+    try:
+        valid_id = uuid.UUID(file_id)
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file ID"
+        )
+
+    table_name = "dataset_" + valid_id.hex
+
+    try:
+
+        # Check whether the uploaded dataset exists
+        if not inspect(engine).has_table(table_name):
+            raise HTTPException(
+                status_code=404,
+                detail="Dataset not found"
+            )
+
+        # Read PostgreSQL table structure
+        metadata = MetaData()
+
+        table = Table(
+            table_name,
+            metadata,
+            autoload_with=engine
+        )
+
+        with engine.connect() as connection:
+
+            # Get the first 10 records
+            result = connection.execute(
+                select(table).limit(10)
+            )
+
+            preview_rows = [
+                dict(row)
+                for row in result.mappings().all()
+            ]
+
+        return {
+            "columns": list(table.columns.keys()),
+            "preview_rows": jsonable_encoder(preview_rows),
+            "preview_count": len(preview_rows)
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+
+        print("Dataset preview error:", error)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to display dataset preview"
+        )
 
 
 # --------------------------------------------------
@@ -351,18 +410,12 @@ def get_analytics(file_id: str):
 
         with engine.connect() as connection:
 
-            # --------------------------------------
             # TOTAL RECORDS
-            # --------------------------------------
-
             total_rows = connection.execute(
                 select(func.count()).select_from(table)
             ).scalar_one()
 
-            # --------------------------------------
             # MISSING VALUES
-            # --------------------------------------
-
             missing_query = select(
                 *[
                     func.sum(
@@ -386,10 +439,7 @@ def get_analytics(file_id: str):
 
             total_missing = sum(missing_by_column.values())
 
-            # --------------------------------------
             # NUMERIC COLUMN AVERAGES
-            # --------------------------------------
-
             numeric_averages = {}
 
             if valid_numeric:
@@ -418,11 +468,7 @@ def get_analytics(file_id: str):
                                 value, 2
                             )
 
-            # --------------------------------------
             # CATEGORY-BASED BUSINESS CHART
-            # Example: Salary by Department
-            # --------------------------------------
-
             suitable_categories = []
 
             ignored_words = [
@@ -529,11 +575,7 @@ def get_analytics(file_id: str):
                         "values": values
                     })
 
-            # --------------------------------------
             # YEARLY OR DATE-BASED TREND
-            # Example: Salary by Year
-            # --------------------------------------
-
             if metric is not None:
 
                 year_column = None
@@ -624,10 +666,7 @@ def get_analytics(file_id: str):
                             "values": values
                         })
 
-        # --------------------------------------
         # ANALYTICS RESPONSE
-        # --------------------------------------
-
         non_empty_missing = {
             name: count
             for name, count in missing_by_column.items()

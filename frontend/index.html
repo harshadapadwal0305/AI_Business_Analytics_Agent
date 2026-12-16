@@ -188,6 +188,7 @@
         </section>
 
 
+
         <!-- DATASET INFORMATION -->
         <section id="dataset-section" class="dashboard-section"
                  style="display:none;">
@@ -195,7 +196,7 @@
             <div class="section-heading">
                 <div>
                     <h2>Dataset Information</h2>
-                    <p>Overview of your uploaded dataset.</p>
+                    <p>Overview of your selected dataset.</p>
                 </div>
             </div>
 
@@ -217,6 +218,28 @@
                 <div class="columns-section">
                     <h3>Dataset Columns</h3>
                     <div id="columns-container" class="columns-container"></div>
+                </div>
+
+
+                <!-- DATASET PREVIEW -->
+                <div class="preview-section">
+
+                    <div class="preview-heading">
+                        <div>
+                            <h3>Dataset Preview</h3>
+                            <p>First 10 records from your selected dataset.</p>
+                        </div>
+
+                        <span id="preview-count">0 Records</span>
+                    </div>
+
+                    <p id="preview-message" class="message-area">
+                        Loading dataset preview...
+                    </p>
+
+                    <div id="preview-container" class="preview-container">
+                    </div>
+
                 </div>
 
             </div>

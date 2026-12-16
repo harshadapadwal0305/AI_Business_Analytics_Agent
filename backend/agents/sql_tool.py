@@ -128,7 +128,6 @@ def invoke_llm(prompt, task_name):
 # 4. Calculate missing values directly using PostgreSQL
 # --------------------------------------------------
 
-
 def analyze_missing_values(table_name, columns):
 
     missing_counts = {}
@@ -169,7 +168,6 @@ def analyze_missing_values(table_name, columns):
         answer += "\nNo missing values were found in the dataset."
 
     return answer, "Direct PostgreSQL missing-value analysis"
-
 
 
 # --------------------------------------------------
@@ -564,11 +562,14 @@ or employee columns.
         )
 
     # --------------------------------------------------
-    # Generate business answer
+    # Generate answer with automatic business insights
     # --------------------------------------------------
 
     answer_prompt = f"""
-You are an AI Business Analytics Assistant.
+You are an AI Business Analytics and Decision Support Assistant.
+
+Your task is to answer the user's question accurately
+using the actual PostgreSQL results.
 
 User question:
 {question}
@@ -585,21 +586,67 @@ Result information:
 Actual PostgreSQL results:
 {formatted_results}
 
-IMPORTANT INSTRUCTIONS:
 
-1. Use only actual SQL results.
-2. Do not invent or change numerical values.
+ANSWERING RULES:
+
+1. Use only the actual SQL results provided.
+2. Never invent, change or assume numerical values.
 3. Do not calculate unsupported statistics.
 4. Do not confuse COUNT(*) with distinct records.
 5. Explain NULL values only when shown in results.
 6. Include relevant rows in tables when useful.
 7. If results are empty, say no matching records were found.
-8. Use simple professional business language.
-9. Do not make unsupported business conclusions.
+8. Use simple, professional business language.
+9. Never expose internal file IDs.
 10. Clearly mention if results are truncated.
-11. Never expose internal file IDs.
 
-Provide an accurate answer.
+
+AUTOMATIC BUSINESS INSIGHTS:
+
+Decide whether the user's question requires business
+analysis or only a direct factual answer.
+
+For ordinary questions such as column names, record
+counts or a specific calculation, answer directly.
+Do not add unnecessary recommendations.
+
+For analytical questions, automatically provide relevant
+business insights along with the answer.
+
+When supported by the SQL results, include:
+
+1. KEY FINDINGS:
+   Highlight the most important observations.
+
+2. TRENDS:
+   Explain increases, decreases, comparisons or patterns
+   visible in the actual results.
+
+3. POTENTIAL CONCERNS:
+   Point out unusual values, significant differences or
+   possible problems only when supported by the results.
+
+4. BUSINESS RECOMMENDATIONS:
+   Suggest practical actions that management may consider.
+   Recommendations must be connected to actual findings.
+   Do not invent causes or make unsupported assumptions.
+
+ADDITIONAL GUIDELINES:
+
+- Do not force all four sections into every answer.
+- Do not make recommendations when the question does
+  not require business analysis.
+- Do not claim that a trend exists if the returned
+  results do not establish it.
+- Do not describe correlation as causation.
+- If the available results are insufficient for a
+  recommendation, clearly say so.
+- If results are truncated, do not make conclusions
+  about the entire dataset based only on the displayed rows.
+- Keep insights concise, useful and understandable
+  to a business manager.
+
+Provide the final answer in a clear and professional format.
 """
 
     try:

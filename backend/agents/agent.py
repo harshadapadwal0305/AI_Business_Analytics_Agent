@@ -34,8 +34,11 @@ llm = ChatGroq(
 @tool
 def sql_analysis(question: str, file_id: str) -> str:
     """
-    Analyze CSV, Excel, JSON and TSV datasets
-    using SQL queries.
+    Use this tool to analyze structured business datasets
+    such as CSV, Excel, JSON and TSV files.
+
+    Use it for numerical calculations, sales analysis,
+    comparisons, trends, statistics and business insights.
     """
 
     answer, sql_query = analyze_dataset(
@@ -53,7 +56,8 @@ def sql_analysis(question: str, file_id: str) -> str:
 @tool
 def document_analysis(question: str, file_id: str) -> str:
     """
-    Analyze uploaded PDF documents using RAG.
+    Use this tool to answer questions about uploaded PDF
+    documents, policies, reports and textual information.
     """
 
     answer, sources = generate_response(
@@ -107,7 +111,7 @@ def run_agent(question, file_id):
     except (ValueError, TypeError, AttributeError):
         raise ValueError("Invalid file ID")
 
-    # Find the actual uploaded file type
+    # Identify uploaded file type
     extension = get_file_extension(file_id)
 
     # Create a unique cache key
@@ -116,7 +120,7 @@ def run_agent(question, file_id):
         question
     )
 
-    # Check Redis for an existing answer
+    # Check Redis cache
     cached_answer = get_cached_answer(cache_key)
 
     if cached_answer is not None:
@@ -127,16 +131,12 @@ def run_agent(question, file_id):
 
     print("Redis cache miss")
 
-    # Give the agent only the correct tool
-    if extension == ".pdf":
-
-        available_tools = [document_analysis]
-        file_type = "PDF document"
-
-    else:
-
-        available_tools = [sql_analysis]
-        file_type = "structured dataset"
+    # Make both tools available to the agent.
+    # The agent will choose the appropriate tool.
+    available_tools = [
+        sql_analysis,
+        document_analysis
+    ]
 
     # Create the LangGraph agent
     agent = create_react_agent(
@@ -145,19 +145,39 @@ def run_agent(question, file_id):
         prompt=f"""
 You are an AI Business Analytics and Decision Support Agent.
 
-The uploaded file is a {file_type}.
+The user has uploaded one file.
 
-Your job is to answer the user's question using the available tool.
+File type: {extension}
 
-IMPORTANT RULES:
+Your responsibility is to understand the user's question
+and select the correct tool.
 
-1. Use the available tool to answer the question.
-2. Call the tool only once.
-3. Do not invent information or figures.
-4. Use the tool result to prepare your final answer.
-5. If information is unavailable, clearly mention it.
-6. Use simple and professional business language.
-7. Organize the answer with headings, lists or tables when useful.
+TOOL SELECTION RULES:
+
+1. Use sql_analysis for structured datasets:
+   CSV, Excel, JSON and TSV.
+
+2. Use document_analysis for PDF documents.
+
+3. Do not use SQL analysis for PDF documents.
+
+4. Do not use document retrieval for structured datasets.
+
+5. Select the tool according to the uploaded file type
+   and the user's question.
+
+6. Call only the appropriate tool once.
+
+ANSWERING RULES:
+
+1. Always use the selected tool to answer the question.
+2. Never invent information, figures or results.
+3. Use the tool result to prepare the final answer.
+4. If information is unavailable, clearly mention it.
+5. Use simple and professional business language.
+6. Organize the answer with headings, lists or tables
+   when useful.
+7. Do not expose internal file IDs.
 """
     )
 
@@ -169,7 +189,7 @@ IMPORTANT RULES:
                     {
                         "role": "user",
                         "content": (
-                            f"Uploaded file ID: {file_id}\n"
+                            f"Uploaded file type: {extension}\n"
                             f"User question: {question}"
                         )
                     }
@@ -182,7 +202,12 @@ IMPORTANT RULES:
 
         answer = result["messages"][-1].content
 
-        # Store the answer in Redis for future use
+        if not answer:
+            raise ValueError(
+                "The AI agent returned an empty response."
+            )
+
+        # Cache the answer
         cache_answer(
             cache_key,
             answer

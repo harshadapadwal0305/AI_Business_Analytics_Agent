@@ -18,6 +18,9 @@ const datasetName = document.getElementById("dataset-name");
 const datasetType = document.getElementById("dataset-type");
 const datasetDetails = document.getElementById("dataset-details");
 const columnsContainer = document.getElementById("columns-container");
+const previewContainer = document.getElementById("preview-container");
+const previewMessage = document.getElementById("preview-message");
+const previewCount = document.getElementById("preview-count");
 
 const analyticsSection = document.getElementById("analytics-section");
 const analyticsMessage = document.getElementById("analytics-message");
@@ -43,17 +46,11 @@ const chatWelcomeTemplate =
 const MAX_FILE_SIZE = 500 * 1024 * 1024;
 
 const ALLOWED_EXTENSIONS = [
-    ".csv",
-    ".xlsx",
-    ".xls",
-    ".json",
-    ".tsv",
-    ".pdf"
+    ".csv", ".xlsx", ".xls", ".json", ".tsv", ".pdf"
 ];
 
 let selectedFile = null;
 let currentFileId = null;
-
 let chartInstances = [];
 
 
@@ -72,7 +69,6 @@ async function readAPIResponse(response) {
     }
 
     if (!response.ok) {
-
         let errorMessage = "Something went wrong.";
 
         if (typeof data.detail === "string") {
@@ -96,15 +92,11 @@ browseButton.addEventListener("click", function () {
     fileInput.click();
 });
 
-
 fileInput.addEventListener("change", function () {
-
     if (fileInput.files.length > 0) {
         selectFile(fileInput.files[0]);
     }
-
 });
-
 
 function selectFile(file) {
 
@@ -112,42 +104,29 @@ function selectFile(file) {
         "." + file.name.split(".").pop().toLowerCase();
 
     selectedFile = null;
-
     selectedFileSection.style.display = "none";
 
     if (!ALLOWED_EXTENSIONS.includes(extension)) {
-
         fileInput.value = "";
-
         showUploadMessage(
             "Unsupported file format. Please select a supported file.",
             "error"
         );
-
         return;
     }
 
     if (file.size === 0) {
-
         fileInput.value = "";
-
-        showUploadMessage(
-            "The selected file is empty.",
-            "error"
-        );
-
+        showUploadMessage("The selected file is empty.", "error");
         return;
     }
 
     if (file.size > MAX_FILE_SIZE) {
-
         fileInput.value = "";
-
         showUploadMessage(
             "File size exceeds the maximum allowed size of 500 MB.",
             "error"
         );
-
         return;
     }
 
@@ -157,7 +136,6 @@ function selectFile(file) {
     fileSizeElement.textContent = formatFileSize(file.size);
 
     selectedFileSection.style.display = "flex";
-
     showUploadMessage("", "");
 }
 
@@ -167,31 +145,21 @@ function selectFile(file) {
 // ==========================================
 
 dropArea.addEventListener("dragover", function (event) {
-
     event.preventDefault();
-
     dropArea.classList.add("drag-over");
-
 });
-
 
 dropArea.addEventListener("dragleave", function () {
-
     dropArea.classList.remove("drag-over");
-
 });
 
-
 dropArea.addEventListener("drop", function (event) {
-
     event.preventDefault();
-
     dropArea.classList.remove("drag-over");
 
     if (event.dataTransfer.files.length > 0) {
         selectFile(event.dataTransfer.files[0]);
     }
-
 });
 
 
@@ -202,17 +170,11 @@ dropArea.addEventListener("drop", function (event) {
 uploadButton.addEventListener("click", async function () {
 
     if (!selectedFile) {
-
-        showUploadMessage(
-            "Please select a file first.",
-            "error"
-        );
-
+        showUploadMessage("Please select a file first.", "error");
         return;
     }
 
     const fileBeingUploaded = selectedFile;
-
     const formData = new FormData();
 
     formData.append("file", fileBeingUploaded);
@@ -220,10 +182,7 @@ uploadButton.addEventListener("click", async function () {
     uploadButton.disabled = true;
     uploadButton.textContent = "Uploading...";
 
-    showUploadMessage(
-        "Uploading and processing your file...",
-        ""
-    );
+    showUploadMessage("Uploading and processing your file...", "");
 
     try {
 
@@ -242,21 +201,33 @@ uploadButton.addEventListener("click", async function () {
 
         displayDatasetInformation(data, fileBeingUploaded.name);
 
-        // Reset the AI Assistant for the new dataset.
+        const extension =
+            "." + fileBeingUploaded.name.split(".").pop().toLowerCase();
+
+        if (extension === ".pdf") {
+
+            previewContainer.innerHTML = "";
+
+            previewMessage.textContent =
+                "Preview is not available for PDF documents.";
+
+            previewCount.textContent = "PDF Document";
+
+        } else {
+
+            await loadDatasetPreview(currentFileId);
+
+        }
+
         resetChatWelcome();
 
-        // Enable the chat input and suggested questions.
         questionInput.disabled = false;
         sendButton.disabled = false;
 
         setSuggestionButtonsEnabled(true);
-
         chatStatus.textContent = "Dataset Connected";
 
         destroyCharts();
-
-        const extension =
-            "." + fileBeingUploaded.name.split(".").pop().toLowerCase();
 
         if (extension === ".pdf") {
 
@@ -265,7 +236,6 @@ uploadButton.addEventListener("click", async function () {
         } else {
 
             analyticsSection.style.display = "block";
-
             await loadAnalytics(currentFileId);
 
         }
@@ -277,7 +247,6 @@ uploadButton.addEventListener("click", async function () {
 
         selectedFile = null;
         fileInput.value = "";
-
         selectedFileSection.style.display = "none";
 
     } catch (error) {
@@ -304,7 +273,6 @@ uploadButton.addEventListener("click", async function () {
 function displayDatasetInformation(data, originalFileName) {
 
     datasetSection.style.display = "block";
-
     datasetName.textContent = originalFileName;
 
     const extension =
@@ -344,63 +312,22 @@ function displayDatasetInformation(data, originalFileName) {
         columnsContainer.textContent =
             "Column information is not available for this document.";
 
+    } else if (columns.length > 0) {
+
+        columns.forEach(function (column) {
+
+            const columnTag = document.createElement("span");
+            columnTag.className = "column-tag";
+            columnTag.textContent = column;
+
+            columnsContainer.appendChild(columnTag);
+
+        });
+
     } else {
 
-        const missingData = data["Missing Values"];
-
-        let missingCount = "-";
-
-        if (
-            missingData &&
-            typeof missingData === "object" &&
-            !Array.isArray(missingData)
-        ) {
-
-            missingCount = Object.values(missingData).reduce(
-                function (total, value) {
-                    return total + Number(value || 0);
-                },
-                0
-            ).toLocaleString();
-
-        }
-
-        details.push(
-            {
-                label: "Rows",
-                value: data.Rows !== undefined
-                    ? Number(data.Rows).toLocaleString()
-                    : "-"
-            },
-            {
-                label: "Columns",
-                value: columns.length
-            },
-            {
-                label: "Missing Values",
-                value: missingCount
-            }
-        );
-
-        if (columns.length > 0) {
-
-            columns.forEach(function (column) {
-
-                const columnTag = document.createElement("span");
-
-                columnTag.className = "column-tag";
-                columnTag.textContent = column;
-
-                columnsContainer.appendChild(columnTag);
-
-            });
-
-        } else {
-
-            columnsContainer.textContent =
-                "Column information is not available for this dataset.";
-
-        }
+        columnsContainer.textContent =
+            "Column information is not available for this dataset.";
 
     }
 
@@ -426,7 +353,106 @@ function displayDatasetInformation(data, originalFileName) {
 
 
 // ==========================================
-// 8. Load Analytics
+// 8. Dataset Preview
+// ==========================================
+
+async function loadDatasetPreview(fileId) {
+
+    previewContainer.innerHTML = "";
+    previewMessage.textContent = "Loading dataset preview...";
+    previewCount.textContent = "Loading...";
+
+    try {
+
+        const response = await fetch(
+            "/dataset_preview/" + encodeURIComponent(fileId)
+        );
+
+        const data = await readAPIResponse(response);
+
+        if (!Array.isArray(data.columns) ||
+            !Array.isArray(data.preview_rows)) {
+
+            throw new Error("Invalid dataset preview response.");
+
+        }
+
+        previewCount.textContent =
+            data.preview_rows.length + " Records";
+
+        const table = document.createElement("table");
+        table.className = "preview-table";
+
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+
+        data.columns.forEach(function (column) {
+
+            const th = document.createElement("th");
+            th.textContent = column;
+
+            headerRow.appendChild(th);
+
+        });
+
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+
+        data.preview_rows.forEach(function (row) {
+
+            const tr = document.createElement("tr");
+
+            data.columns.forEach(function (column) {
+
+                const td = document.createElement("td");
+                const value = row[column];
+
+                td.textContent =
+                    value === null || value === undefined
+                        ? "—"
+                        : String(value);
+
+                tr.appendChild(td);
+
+            });
+
+            tbody.appendChild(tr);
+
+        });
+
+        table.appendChild(tbody);
+        previewContainer.appendChild(table);
+
+        previewMessage.textContent =
+            "Showing the first " + data.preview_rows.length +
+            " records of your dataset.";
+
+        previewMessage.className =
+            "message-area message-success";
+
+        return data;
+
+    } catch (error) {
+
+        previewMessage.textContent =
+            "Unable to load dataset preview: " + error.message;
+
+        previewMessage.className =
+            "message-area message-error";
+
+        previewCount.textContent = "Unavailable";
+
+        return null;
+
+    }
+
+}
+
+
+// ==========================================
+// 9. Load Analytics
 // ==========================================
 
 async function loadAnalytics(fileId) {
@@ -453,9 +479,7 @@ async function loadAnalytics(fileId) {
 
         createDynamicCharts(data.charts || []);
 
-        analyticsMessage.textContent =
-            "Analytics loaded successfully.";
-
+        analyticsMessage.textContent = "Analytics loaded successfully.";
         analyticsMessage.className =
             "message-area message-success";
 
@@ -473,7 +497,7 @@ async function loadAnalytics(fileId) {
 
 
 // ==========================================
-// 9. Create Dynamic Charts
+// 10. Create Dynamic Charts
 // ==========================================
 
 function createDynamicCharts(charts) {
@@ -487,7 +511,6 @@ function createDynamicCharts(charts) {
     }
 
     destroyCharts();
-
     chartsContainer.innerHTML = "";
 
     if (!Array.isArray(charts) || charts.length === 0) {
@@ -496,6 +519,7 @@ function createDynamicCharts(charts) {
             "No suitable charts could be generated for this dataset.";
 
         return;
+
     }
 
     charts.forEach(function (chartData, index) {
@@ -524,7 +548,6 @@ function createDynamicCharts(charts) {
         canvas.id = "dynamic-chart-" + index;
 
         chartContainer.appendChild(canvas);
-
         chartCard.appendChild(chartHeading);
         chartCard.appendChild(chartContainer);
 
@@ -538,7 +561,7 @@ function createDynamicCharts(charts) {
 
 
 // ==========================================
-// 10. Create Individual Chart
+// 11. Create Individual Chart
 // ==========================================
 
 function createChart(canvas, chartData) {
@@ -560,28 +583,16 @@ function createChart(canvas, chartData) {
         : [];
 
     const chartColors = [
-        "#176B87",
-        "#65B6C5",
-        "#4A90A4",
-        "#8CBFC9",
-        "#315D78",
-        "#A6D9BF",
-        "#7A9EAD",
-        "#B4CBD3"
+        "#176B87", "#65B6C5", "#4A90A4", "#8CBFC9",
+        "#315D78", "#A6D9BF", "#7A9EAD", "#B4CBD3"
     ];
 
     let chartConfiguration;
 
-    // --------------------------------------
-    // Scatter Chart
-    // --------------------------------------
-
     if (chartType === "scatter") {
 
         chartConfiguration = {
-
             type: "scatter",
-
             data: {
                 datasets: [{
                     label: chartData.y_label || "Values",
@@ -593,84 +604,54 @@ function createChart(canvas, chartData) {
                     pointHoverRadius: 6
                 }]
             },
-
             options: {
-
                 responsive: true,
                 maintainAspectRatio: false,
-
-                layout: {
-                    padding: 8
-                },
-
+                layout: { padding: 8 },
                 plugins: {
-                    legend: {
-                        display: false
-                    }
+                    legend: { display: false }
                 },
-
                 scales: {
-
                     x: {
                         title: {
                             display: true,
                             text: chartData.x_label || "X",
                             color: "#526579"
                         },
-                        grid: {
-                            display: false
-                        }
+                        grid: { display: false }
                     },
-
                     y: {
                         title: {
                             display: true,
                             text: chartData.y_label || "Y",
                             color: "#526579"
                         },
-                        grid: {
-                            color: "#EDF2F6"
-                        }
+                        grid: { color: "#EDF2F6" }
                     }
-
                 }
-
             }
-
         };
 
     } else {
 
-        // ----------------------------------
-        // Bar, Line, Pie and Doughnut Charts
-        // ----------------------------------
-
         const isCircular =
-            chartType === "pie" ||
-            chartType === "doughnut";
+            chartType === "pie" || chartType === "doughnut";
 
         const isLine = chartType === "line";
 
         const dataset = {
-
             label: chartData.title || "Dataset Values",
-
             data: values,
-
             backgroundColor: isCircular
                 ? chartColors
                 : isLine
                     ? "rgba(23, 107, 135, 0.12)"
                     : "#176B87",
-
             hoverBackgroundColor: isCircular
                 ? chartColors
                 : "#65B6C5",
-
             borderRadius: isCircular ? 0 : 5,
-
             maxBarThickness: 55
-
         };
 
         if (isLine) {
@@ -686,21 +667,15 @@ function createChart(canvas, chartData) {
         }
 
         chartConfiguration = {
-
             type: chartType,
-
             data: {
                 labels: labels,
                 datasets: [dataset]
             },
-
             options: {
-
                 responsive: true,
                 maintainAspectRatio: false,
-
                 indexAxis: horizontal ? "y" : "x",
-
                 layout: {
                     padding: {
                         top: 8,
@@ -709,9 +684,7 @@ function createChart(canvas, chartData) {
                         left: 8
                     }
                 },
-
                 plugins: {
-
                     legend: {
                         display: isCircular,
                         position: "bottom",
@@ -722,7 +695,6 @@ function createChart(canvas, chartData) {
                             boxWidth: 9
                         }
                     },
-
                     tooltip: {
                         backgroundColor: "#173B5E",
                         titleColor: "#FFFFFF",
@@ -730,49 +702,30 @@ function createChart(canvas, chartData) {
                         padding: 11,
                         cornerRadius: 7
                     }
-
                 },
-
-                scales: isCircular
-                    ? {}
-                    : {
-
-                        x: {
-                            grid: {
-                                display: false
-                            },
-                            ticks: {
-                                color: "#718096",
-                                maxRotation: 0,
-                                autoSkip: true
-                            }
-                        },
-
-                        y: {
-                            beginAtZero: true,
-                            grid: {
-                                color: "#EDF2F6"
-                            },
-                            ticks: {
-                                color: "#718096"
-                            }
+                scales: isCircular ? {} : {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            color: "#718096",
+                            maxRotation: 0,
+                            autoSkip: true
                         }
-
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: "#EDF2F6" },
+                        ticks: { color: "#718096" }
                     }
-
+                }
             }
-
         };
 
     }
 
     try {
 
-        const newChart = new Chart(
-            canvas,
-            chartConfiguration
-        );
-
+        const newChart = new Chart(canvas, chartConfiguration);
         chartInstances.push(newChart);
 
     } catch (error) {
@@ -785,7 +738,7 @@ function createChart(canvas, chartData) {
 
 
 // ==========================================
-// 11. Destroy Previous Charts
+// 12. Destroy Previous Charts
 // ==========================================
 
 function destroyCharts() {
@@ -800,7 +753,7 @@ function destroyCharts() {
 
 
 // ==========================================
-// 12. AI Assistant - Welcome Screen
+// 13. AI Assistant - Welcome Screen
 // ==========================================
 
 function resetChatWelcome() {
@@ -816,11 +769,9 @@ function resetChatWelcome() {
         chatWelcomeTemplate.content.cloneNode(true);
 
     chatMessages.appendChild(welcomeContent);
-
     chatMessages.scrollTop = 0;
 
 }
-
 
 function setSuggestionButtonsEnabled(enabled) {
 
@@ -835,7 +786,7 @@ function setSuggestionButtonsEnabled(enabled) {
 
 
 // ==========================================
-// 13. AI Assistant - Suggested Questions
+// 14. AI Assistant - Suggested Questions
 // ==========================================
 
 chatMessages.addEventListener("click", function (event) {
@@ -854,14 +805,13 @@ chatMessages.addEventListener("click", function (event) {
     }
 
     questionInput.value = question;
-
     chatForm.requestSubmit();
 
 });
 
 
 // ==========================================
-// 14. AI Assistant - Ask Question
+// 15. AI Assistant - Ask Question
 // ==========================================
 
 chatForm.addEventListener("submit", async function (event) {
@@ -882,9 +832,9 @@ chatForm.addEventListener("submit", async function (event) {
         );
 
         return;
+
     }
 
-    // Hide the welcome screen when conversation starts.
     const welcomeMessage =
         chatMessages.querySelector(".chat-welcome");
 
@@ -893,7 +843,6 @@ chatForm.addEventListener("submit", async function (event) {
     }
 
     addMessage(question, "user");
-
     questionInput.value = "";
 
     sendButton.disabled = true;
@@ -908,18 +857,14 @@ chatForm.addEventListener("submit", async function (event) {
     try {
 
         const response = await fetch("/ask_question", {
-
             method: "POST",
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 question: question,
                 file_id: currentFileId
             })
-
         });
 
         const data = await readAPIResponse(response);
@@ -934,18 +879,13 @@ chatForm.addEventListener("submit", async function (event) {
     } catch (error) {
 
         loadingMessage.remove();
-
-        addMessage(
-            "Error: " + error.message,
-            "assistant"
-        );
+        addMessage("Error: " + error.message, "assistant");
 
     } finally {
 
         sendButton.disabled = false;
         questionInput.disabled = false;
         sendButton.textContent = "Send";
-
         questionInput.focus();
 
     }
@@ -954,7 +894,7 @@ chatForm.addEventListener("submit", async function (event) {
 
 
 // ==========================================
-// 15. Add Chat Message
+// 16. Add Chat Message
 // ==========================================
 
 function addMessage(message, sender) {
@@ -985,7 +925,6 @@ function addMessage(message, sender) {
     }
 
     chatMessages.appendChild(messageElement);
-
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
     return messageElement;
@@ -994,13 +933,12 @@ function addMessage(message, sender) {
 
 
 // ==========================================
-// 16. Upload Status Message
+// 17. Upload Status Message
 // ==========================================
 
 function showUploadMessage(message, type) {
 
     uploadMessage.textContent = message;
-
     uploadMessage.className = "message-area";
 
     if (type === "success") {
@@ -1015,7 +953,7 @@ function showUploadMessage(message, type) {
 
 
 // ==========================================
-// 17. Format File Size
+// 18. Format File Size
 // ==========================================
 
 function formatFileSize(bytes) {

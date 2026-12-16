@@ -166,3 +166,9 @@ def get_overview_chunks(file_id, max_pages=20):
         overview_chunks.extend(page_chunks[page_number])
 
     return overview_chunks
+# Delete all chunks of a document
+def delete_document_chunks(file_id):
+
+    vector_db.delete(
+        where={"file_id": file_id}
+    )

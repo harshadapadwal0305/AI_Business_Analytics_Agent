@@ -1669,3 +1669,120 @@ input:focus-visible {
     }
 
 }
+
+/* ==========================================
+   18. DATASET PREVIEW
+========================================== */
+
+.preview-section {
+    margin-top: 22px;
+    padding-top: 17px;
+    border-top: 1px solid #E1E8EF;
+    min-width: 0;
+}
+
+.preview-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.preview-heading h3 {
+    color: #173B5E;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.preview-heading p {
+    color: #718096;
+    font-size: 11px;
+}
+
+#preview-count {
+    background: #EAF3F7;
+    color: #205B76;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.preview-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid #DCE4EC;
+    border-radius: 8px;
+    background: #FFFFFF;
+}
+
+.preview-table {
+    width: 100%;
+    min-width: 650px;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.preview-table th {
+    background: #173B5E;
+    color: #FFFFFF;
+    padding: 12px 14px;
+    text-align: left;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.preview-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #E8EEF3;
+    color: #405267;
+    white-space: nowrap;
+}
+
+.preview-table tbody tr:nth-child(even) {
+    background: #F5F8FB;
+}
+
+.preview-table tbody tr:hover {
+    background: #EAF3F7;
+}
+
+.preview-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.preview-container::-webkit-scrollbar {
+    height: 7px;
+}
+
+.preview-container::-webkit-scrollbar-thumb {
+    background: #B9CBD8;
+    border-radius: 5px;
+}
+
+.preview-container::-webkit-scrollbar-track {
+    background: #F3F6F9;
+}
+
+#preview-message {
+    margin-bottom: 10px;
+}
+
+@media (max-width: 750px) {
+    .preview-heading {
+        align-items: flex-start;
+    }
+
+    .preview-table {
+        font-size: 10px;
+    }
+
+    .preview-table th,
+    .preview-table td {
+        padding: 9px 11px;
+    }
+}
