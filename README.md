@@ -248,6 +248,8 @@ Deployment configuration and hosting details will be updated after deployment is
 
 ## Author
 
+**Harshada Padwal**
+
 Developed as part of an internship project.
 
 **Project:** AI Business Analytics & Decision Support Agent
