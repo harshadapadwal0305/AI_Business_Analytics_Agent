@@ -3,6 +3,7 @@ import re
 import json
 import time
 from uuid import UUID
+from functools import wraps
 
 import sqlglot
 from sqlglot import exp
@@ -26,6 +27,36 @@ llm = ChatGroq(
 
 MAX_RESULT_ROWS = 100
 FETCH_RESULT_ROWS = MAX_RESULT_ROWS + 1
+MAX_SQL_RETRIES = 2
+
+
+# --------------------------------------------------
+# 0. Timing helper
+# --------------------------------------------------
+
+def log_execution_time(task_name):
+
+    def decorator(function):
+
+        @wraps(function)
+        def wrapper(*args, **kwargs):
+
+            start_time = time.perf_counter()
+
+            try:
+                return function(*args, **kwargs)
+
+            finally:
+                elapsed_time = time.perf_counter() - start_time
+
+                print(
+                    f"[TIMING] {task_name}: "
+                    f"{elapsed_time:.2f} seconds"
+                )
+
+        return wrapper
+
+    return decorator
 
 
 # --------------------------------------------------
@@ -85,12 +116,40 @@ def is_missing_value_question(question):
 
 def invoke_llm(prompt, task_name):
 
+    total_start = time.perf_counter()
+
     for attempt in range(3):
 
+        attempt_start = time.perf_counter()
+
         try:
-            return llm.invoke(prompt)
+
+            response = llm.invoke(prompt)
+
+            attempt_time = time.perf_counter() - attempt_start
+
+            print(
+                f"[TIMING] Groq {task_name} "
+                f"(attempt {attempt + 1}): "
+                f"{attempt_time:.2f} seconds"
+            )
+
+            print(
+                f"[TIMING] Total Groq {task_name}: "
+                f"{time.perf_counter() - total_start:.2f} seconds"
+            )
+
+            return response
 
         except Exception as error:
+
+            attempt_time = time.perf_counter() - attempt_start
+
+            print(
+                f"[TIMING] Groq {task_name} "
+                f"(failed attempt {attempt + 1}): "
+                f"{attempt_time:.2f} seconds"
+            )
 
             error_message = str(error).lower()
 
@@ -112,6 +171,11 @@ def invoke_llm(prompt, task_name):
                 time.sleep(wait_time)
                 continue
 
+            print(
+                f"[TIMING] Total Groq {task_name}: "
+                f"{time.perf_counter() - total_start:.2f} seconds"
+            )
+
             if is_rate_limit:
 
                 raise RuntimeError(
@@ -129,6 +193,8 @@ def invoke_llm(prompt, task_name):
 # --------------------------------------------------
 
 def analyze_missing_values(table_name, columns):
+
+    start_time = time.perf_counter()
 
     missing_counts = {}
 
@@ -164,8 +230,12 @@ def analyze_missing_values(table_name, columns):
         answer += f"| {column_name} | {count:,} |\n"
 
     if total_missing == 0:
-
         answer += "\nNo missing values were found in the dataset."
+
+    print(
+        f"[TIMING] PostgreSQL missing-value analysis: "
+        f"{time.perf_counter() - start_time:.2f} seconds"
+    )
 
     return answer, "Direct PostgreSQL missing-value analysis"
 
@@ -194,10 +264,7 @@ def validate_sql(sql_query, table_name):
         )
 
     if len(queries) != 1:
-
-        raise ValueError(
-            "Only one SQL statement is allowed"
-        )
+        raise ValueError("Only one SQL statement is allowed")
 
     query = queries[0]
 
@@ -209,16 +276,10 @@ def validate_sql(sql_query, table_name):
     )
 
     if not isinstance(query, allowed_queries):
-
-        raise ValueError(
-            "Only SELECT queries are allowed"
-        )
+        raise ValueError("Only SELECT queries are allowed")
 
     if query.find(exp.Into):
-
-        raise ValueError(
-            "SELECT INTO is not allowed"
-        )
+        raise ValueError("SELECT INTO is not allowed")
 
     cte_names = {
         cte.alias_or_name.lower()
@@ -231,23 +292,10 @@ def validate_sql(sql_query, table_name):
 
         name = table.name.lower()
 
-        schema = (
-            table.db.lower()
-            if table.db
-            else ""
-        )
+        schema = table.db.lower() if table.db else ""
+        catalog = table.catalog.lower() if table.catalog else ""
 
-        catalog = (
-            table.catalog.lower()
-            if table.catalog
-            else ""
-        )
-
-        if (
-            name in cte_names
-            and not schema
-            and not catalog
-        ):
+        if name in cte_names and not schema and not catalog:
             continue
 
         if (
@@ -255,17 +303,14 @@ def validate_sql(sql_query, table_name):
             and schema in ("", "public")
             and not catalog
         ):
-
             dataset_found = True
 
         else:
-
             raise ValueError(
                 "SQL query can access only the uploaded dataset"
             )
 
     if not dataset_found:
-
         raise ValueError(
             "Uploaded dataset table not found in SQL query"
         )
@@ -297,7 +342,6 @@ def apply_result_limit(query):
     limit_expression = limit_clause.expression
 
     while isinstance(limit_expression, exp.Paren):
-
         limit_expression = limit_expression.this
 
     if (
@@ -309,7 +353,6 @@ def apply_result_limit(query):
         requested_limit = int(limit_expression.this)
 
         if 0 < requested_limit < MAX_RESULT_ROWS:
-
             return query
 
     query.set(
@@ -325,102 +368,28 @@ def apply_result_limit(query):
 
 
 # --------------------------------------------------
-# 7. Analyze uploaded business dataset
+# 7. Clean generated SQL
 # --------------------------------------------------
 
-def analyze_dataset(question, file_id):
+def clean_sql(sql_query):
 
-    if not question or not question.strip():
+    sql_query = sql_query.strip()
 
-        raise ValueError(
-            "Please enter a question"
-        )
+    sql_query = re.sub(
+        r"^```(?:sql)?\s*|\s*```$",
+        "",
+        sql_query,
+        flags=re.IGNORECASE
+    ).strip()
 
-    try:
+    return sql_query.rstrip(";").strip()
 
-        file_id = str(UUID(file_id))
 
-    except (ValueError, TypeError, AttributeError):
+# --------------------------------------------------
+# 8. Generate PostgreSQL-compatible SQL
+# --------------------------------------------------
 
-        raise ValueError(
-            "Invalid file ID"
-        )
-
-    table_name = "dataset_" + file_id.replace("-", "")
-
-    inspector = inspect(engine)
-
-    if not inspector.has_table(
-        table_name,
-        schema="public"
-    ):
-
-        raise ValueError(
-            "Uploaded dataset not found"
-        )
-
-    columns = inspector.get_columns(
-        table_name,
-        schema="public"
-    )
-
-    column_info = [
-        {
-            "name": column["name"],
-            "data_type": str(column["type"])
-        }
-        for column in columns
-    ]
-
-    # --------------------------------------------------
-    # Handle schema questions directly
-    # --------------------------------------------------
-
-    if is_schema_question(question):
-
-        answer = (
-            "**Dataset Structure**\n\n"
-            f"Total columns: {len(column_info)}\n\n"
-            "| # | Column Name | Data Type |\n"
-            "|---|-------------|-----------|\n"
-        )
-
-        for index, column in enumerate(
-            column_info,
-            start=1
-        ):
-
-            column_name = column["name"].replace("|", "\\|")
-
-            answer += (
-                f"| {index} | {column_name} "
-                f"| {column['data_type']} |\n"
-            )
-
-        answer += (
-            "\nThese columns and data types were retrieved "
-            "directly from PostgreSQL."
-        )
-
-        return answer, (
-            "PostgreSQL schema lookup "
-            "(no SQL query required)"
-        )
-
-    # --------------------------------------------------
-    # Handle missing-value questions directly
-    # --------------------------------------------------
-
-    if is_missing_value_question(question):
-
-        return analyze_missing_values(
-            table_name,
-            columns
-        )
-
-    # --------------------------------------------------
-    # Generate SQL for other analytical questions
-    # --------------------------------------------------
+def generate_sql(question, column_info, table_name):
 
     prompt = f"""
 You are an expert PostgreSQL data analyst.
@@ -453,6 +422,42 @@ IMPORTANT RULES:
 13. Use LIMIT when the user requests a specific number.
 14. Return only the SQL query.
 
+POSTGRESQL NUMERIC RULES:
+
+15. When rounding a calculated decimal value to a
+    specified number of decimal places, cast the
+    calculation to NUMERIC before using ROUND.
+
+    Correct example:
+    ROUND((calculation)::NUMERIC, 2)
+
+    Incorrect example:
+    ROUND(calculation, 2) when calculation is DOUBLE PRECISION.
+
+16. For percentage changes, use:
+    ROUND(
+        (100.0 * (current_value - previous_value)
+        / NULLIF(previous_value, 0))::NUMERIC,
+        2
+    )
+
+17. For year-wise trends, use the actual year column
+    and calculate percentage changes only when appropriate.
+
+
+18. When calculating AVG(column) for ranking or comparing
+    groups, exclude NULL values from the calculation.
+
+19. When the user asks for the top N or bottom N groups
+    based on an aggregate calculation, exclude groups
+    where that aggregate is NULL.
+
+20. For average, sum, minimum or maximum calculations,
+    do not treat NULL values as zero.
+
+21. Ensure that the returned groups contain valid values
+    for the metric being ranked.
+
 Do not assume that the dataset contains payroll
 or employee columns.
 """
@@ -462,84 +467,233 @@ or employee columns.
         "SQL query generation"
     )
 
-    sql_query = response.content.strip()
-
-    sql_query = re.sub(
-        r"^```(?:sql)?\s*|\s*```$",
-        "",
-        sql_query,
-        flags=re.IGNORECASE
-    ).strip()
-
-    sql_query = sql_query.rstrip(";").strip()
+    sql_query = clean_sql(response.content)
 
     if not sql_query:
-
         raise ValueError(
             "The AI could not generate a SQL query. "
             "Please rephrase your question."
         )
 
-    print("Generated SQL:", repr(sql_query))
+    return sql_query
 
-    parsed_query = validate_sql(
-        sql_query,
+
+# --------------------------------------------------
+# 9. Execute SQL safely with correction attempts
+# --------------------------------------------------
+
+def execute_sql_with_retry(sql_query, table_name):
+
+    last_error = None
+
+    for attempt in range(MAX_SQL_RETRIES + 1):
+
+        execution_start = time.perf_counter()
+
+        print("Generated SQL:", repr(sql_query))
+
+        # Validate before execution
+        parsed_query = validate_sql(
+            sql_query,
+            table_name
+        )
+
+        parsed_query = apply_result_limit(parsed_query)
+
+        final_sql = parsed_query.sql(
+            dialect="postgres"
+        )
+
+        print("Final SQL:", repr(final_sql))
+
+        try:
+
+            with engine.connect() as connection:
+
+                with connection.begin():
+
+                    connection.execute(
+                        text("SET TRANSACTION READ ONLY")
+                    )
+
+                    connection.execute(
+                        text("SET LOCAL statement_timeout = '30s'")
+                    )
+
+                    result = connection.execute(
+                        text(final_sql)
+                    )
+
+                    fetched_rows = [
+                        dict(row)
+                        for row in result.mappings().fetchmany(
+                            FETCH_RESULT_ROWS
+                        )
+                    ]
+
+                    results_truncated = (
+                        len(fetched_rows) > MAX_RESULT_ROWS
+                    )
+
+                    rows = fetched_rows[:MAX_RESULT_ROWS]
+
+            print(
+                f"[TIMING] PostgreSQL SQL execution "
+                f"(attempt {attempt + 1}): "
+                f"{time.perf_counter() - execution_start:.2f} seconds"
+            )
+
+            return rows, final_sql, results_truncated
+
+        except Exception as error:
+
+            print(
+                f"[TIMING] SQL execution attempt "
+                f"{attempt + 1} failed after "
+                f"{time.perf_counter() - execution_start:.2f} seconds"
+            )
+
+            last_error = error
+
+            print("SQL Execution Error:", error)
+
+            if attempt >= MAX_SQL_RETRIES:
+                break
+
+            # Ask the LLM to correct the failed SQL query
+            correction_prompt = f"""
+You are an expert PostgreSQL developer.
+
+The following SQL query failed during execution.
+
+Original SQL:
+{final_sql}
+
+PostgreSQL error:
+{str(error)}
+
+Available dataset table:
+"{table_name}"
+
+IMPORTANT:
+
+1. Correct the SQL execution error.
+2. Keep the original analytical objective unchanged.
+3. Use PostgreSQL-compatible syntax.
+4. Use only the uploaded dataset table.
+5. Do not invent columns.
+6. Use NUMERIC casts before ROUND(value, decimal_places).
+7. Return exactly one corrected SELECT statement.
+8. Do not include explanations or Markdown code fences.
+
+Return only the corrected SQL.
+"""
+
+            response = invoke_llm(
+                correction_prompt,
+                "SQL query correction"
+            )
+
+            sql_query = clean_sql(response.content)
+
+            if not sql_query:
+                break
+
+            print(
+                f"SQL correction attempt {attempt + 1}"
+            )
+
+    print("Final SQL failure:", last_error)
+
+    raise ValueError(
+        "Unable to execute the generated SQL query after "
+        "automatic correction. Please try again."
+    ) from last_error
+
+
+# --------------------------------------------------
+# 10. Analyze uploaded business dataset
+# --------------------------------------------------
+
+@log_execution_time("Total dataset analysis")
+
+def analyze_dataset(question, file_id):
+
+    if not question or not question.strip():
+        raise ValueError("Please enter a question")
+
+    try:
+        file_id = str(UUID(str(file_id).strip()))
+
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Invalid file ID")
+
+    table_name = "dataset_" + file_id.replace("-", "")
+
+    inspector = inspect(engine)
+
+    if not inspector.has_table(table_name, schema="public"):
+        raise ValueError("Uploaded dataset not found")
+
+    columns = inspector.get_columns(
+        table_name,
+        schema="public"
+    )
+
+    column_info = [
+        {
+            "name": column["name"],
+            "data_type": str(column["type"])
+        }
+        for column in columns
+    ]
+
+    # Handle schema questions directly
+    if is_schema_question(question):
+
+        answer = (
+            "**Dataset Structure**\n\n"
+            f"Total columns: {len(column_info)}\n\n"
+            "| # | Column Name | Data Type |\n"
+            "|---|-------------|-----------|\n"
+        )
+
+        for index, column in enumerate(column_info, start=1):
+
+            column_name = column["name"].replace("|", "\\|")
+
+            answer += (
+                f"| {index} | {column_name} "
+                f"| {column['data_type']} |\n"
+            )
+
+        answer += (
+            "\nThese columns and data types were retrieved "
+            "directly from PostgreSQL."
+        )
+
+        return answer, "PostgreSQL schema lookup (no SQL query required)"
+
+    # Handle missing-value questions directly
+    if is_missing_value_question(question):
+
+        return analyze_missing_values(
+            table_name,
+            columns
+        )
+
+    # Generate SQL
+    sql_query = generate_sql(
+        question,
+        column_info,
         table_name
     )
 
-    parsed_query = apply_result_limit(
-        parsed_query
+    # Execute SQL, with automatic correction if necessary
+    rows, final_sql, results_truncated = execute_sql_with_retry(
+        sql_query,
+        table_name
     )
-
-    sql_query = parsed_query.sql(
-        dialect="postgres"
-    )
-
-    print("Final SQL:", repr(sql_query))
-
-    # --------------------------------------------------
-    # Execute SQL safely
-    # --------------------------------------------------
-
-    try:
-
-        with engine.connect() as connection:
-
-            with connection.begin():
-
-                connection.execute(
-                    text("SET TRANSACTION READ ONLY")
-                )
-
-                connection.execute(
-                    text("SET LOCAL statement_timeout = '30s'")
-                )
-
-                result = connection.execute(
-                    text(sql_query)
-                )
-
-                fetched_rows = [
-                    dict(row)
-                    for row in result.mappings().fetchmany(
-                        FETCH_RESULT_ROWS
-                    )
-                ]
-
-                results_truncated = (
-                    len(fetched_rows) > MAX_RESULT_ROWS
-                )
-
-                rows = fetched_rows[:MAX_RESULT_ROWS]
-
-    except Exception as error:
-
-        print("SQL Execution Error:", error)
-
-        raise ValueError(
-            "Unable to execute the generated SQL query. "
-            "Please try rephrasing your question."
-        )
 
     formatted_results = json.dumps(
         rows,
@@ -557,19 +711,14 @@ or employee columns.
 
     else:
 
-        result_note = (
-            f"Total rows returned: {len(rows)}."
-        )
+        result_note = f"Total rows returned: {len(rows)}."
 
-    # --------------------------------------------------
-    # Generate answer with automatic business insights
-    # --------------------------------------------------
-
+    # Generate answer with business insights
     answer_prompt = f"""
 You are an AI Business Analytics and Decision Support Assistant.
 
-Your task is to answer the user's question accurately
-using the actual PostgreSQL results.
+Answer the user's question accurately using the actual
+PostgreSQL results.
 
 User question:
 {question}
@@ -578,7 +727,7 @@ Available dataset columns:
 {column_info}
 
 SQL query executed:
-{sql_query}
+{final_sql}
 
 Result information:
 {result_note}
@@ -586,67 +735,41 @@ Result information:
 Actual PostgreSQL results:
 {formatted_results}
 
-
 ANSWERING RULES:
 
 1. Use only the actual SQL results provided.
-2. Never invent, change or assume numerical values.
+2. Never invent or change numerical values.
 3. Do not calculate unsupported statistics.
 4. Do not confuse COUNT(*) with distinct records.
-5. Explain NULL values only when shown in results.
-6. Include relevant rows in tables when useful.
-7. If results are empty, say no matching records were found.
-8. Use simple, professional business language.
-9. Never expose internal file IDs.
-10. Clearly mention if results are truncated.
+5. Include relevant rows in tables when useful.
+6. If results are empty, say no matching records were found.
+7. Use simple, professional business language.
+8. Never expose internal file IDs.
+9. Clearly mention if results are truncated.
+
+10. If a result contains NULL values, explain that the
+    corresponding value is unavailable.
+
+11. When presenting a ranking, clearly distinguish
+    between valid ranked results and records with
+    missing metric values.
+
+12. Never present groups with NULL aggregate values as
+    valid ranked positions.
 
 
-AUTOMATIC BUSINESS INSIGHTS:
+BUSINESS INSIGHTS:
 
-Decide whether the user's question requires business
-analysis or only a direct factual answer.
+For analytical questions, provide relevant key findings,
+trends, potential concerns and practical recommendations
+when supported by the results.
 
-For ordinary questions such as column names, record
-counts or a specific calculation, answer directly.
-Do not add unnecessary recommendations.
+Do not force recommendations into simple factual answers.
+Do not invent causes or describe correlation as causation.
+Do not make conclusions about the entire dataset if results
+are truncated.
 
-For analytical questions, automatically provide relevant
-business insights along with the answer.
-
-When supported by the SQL results, include:
-
-1. KEY FINDINGS:
-   Highlight the most important observations.
-
-2. TRENDS:
-   Explain increases, decreases, comparisons or patterns
-   visible in the actual results.
-
-3. POTENTIAL CONCERNS:
-   Point out unusual values, significant differences or
-   possible problems only when supported by the results.
-
-4. BUSINESS RECOMMENDATIONS:
-   Suggest practical actions that management may consider.
-   Recommendations must be connected to actual findings.
-   Do not invent causes or make unsupported assumptions.
-
-ADDITIONAL GUIDELINES:
-
-- Do not force all four sections into every answer.
-- Do not make recommendations when the question does
-  not require business analysis.
-- Do not claim that a trend exists if the returned
-  results do not establish it.
-- Do not describe correlation as causation.
-- If the available results are insufficient for a
-  recommendation, clearly say so.
-- If results are truncated, do not make conclusions
-  about the entire dataset based only on the displayed rows.
-- Keep insights concise, useful and understandable
-  to a business manager.
-
-Provide the final answer in a clear and professional format.
+Provide a clear and professional answer.
 """
 
     try:
@@ -683,4 +806,4 @@ Provide the final answer in a clear and professional format.
             f"{MAX_RESULT_ROWS} rows are shown."
         )
 
-    return answer, sql_query
+    return answer, final_sql

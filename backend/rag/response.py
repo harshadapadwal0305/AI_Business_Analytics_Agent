@@ -1,5 +1,7 @@
 
 import os
+import time
+
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 
@@ -63,44 +65,70 @@ def is_general_question(question):
 
 def generate_response(question, file_id):
 
-    if not question or not question.strip():
-        raise ValueError("Please enter a question.")
+    total_start = time.perf_counter()
 
-    # Select retrieval method
-    if is_general_question(question):
+    try:
 
-        selected_chunks = get_overview_chunks(file_id)
+        if not question or not question.strip():
+            raise ValueError("Please enter a question.")
 
-    else:
+        # Select retrieval method
+        retrieval_start = time.perf_counter()
 
-        selected_chunks = search_chunks(
-            question,
-            file_id
+        if is_general_question(question):
+
+            selected_chunks = get_overview_chunks(file_id)
+            retrieval_type = "Document overview retrieval"
+
+        else:
+
+            selected_chunks = search_chunks(
+                question,
+                file_id
+            )
+            retrieval_type = "Relevant chunk retrieval"
+
+        retrieval_time = time.perf_counter() - retrieval_start
+
+        print(
+            f"[TIMING] PDF {retrieval_type}: "
+            f"{retrieval_time:.2f} seconds"
         )
 
-    if not selected_chunks:
-
-        return (
-            "I could not find relevant information "
-            "in the uploaded document. Please try "
-            "asking the question differently.",
-            []
+        print(
+            f"[RAG] Retrieved chunks: {len(selected_chunks) if selected_chunks else 0}"
         )
 
-    # Prepare document context
-    context_parts = []
+        if not selected_chunks:
 
-    for chunk in selected_chunks:
+            return (
+                "I could not find relevant information "
+                "in the uploaded document. Please try "
+                "asking the question differently.",
+                []
+            )
 
-        context_parts.append(
-            f"PDF Page {chunk['page_number']}:\n"
-            f"{chunk['text']}"
+        # Prepare document context
+        context_start = time.perf_counter()
+
+        context_parts = []
+
+        for chunk in selected_chunks:
+
+            context_parts.append(
+                f"PDF Page {chunk['page_number']}:\n"
+                f"{chunk['text']}"
+            )
+
+        context = "\n\n".join(context_parts)
+
+        print(
+            f"[TIMING] PDF context preparation: "
+            f"{time.perf_counter() - context_start:.2f} seconds"
         )
 
-    context = "\n\n".join(context_parts)
-
-    # Prepare prompt
-    prompt = f"""
+        # Prepare prompt
+        prompt = f"""
 You are an AI Document Analysis Assistant.
 
 Your task is to understand and explain uploaded PDF documents.
@@ -167,40 +195,63 @@ IMPORTANT INSTRUCTIONS:
 Provide a clear, relevant and accurate answer.
 """
 
-    try:
+        # Generate answer using Groq
+        llm_start = time.perf_counter()
 
-        result = llm.invoke(prompt)
+        try:
 
-        answer = result.content.strip()
+            result = llm.invoke(prompt)
 
-        if not answer:
-            raise ValueError("The AI returned an empty answer.")
+            answer = result.content.strip()
 
-    except Exception as error:
+            if not answer:
+                raise ValueError("The AI returned an empty answer.")
 
-        print("RAG generation error:", error)
+        except Exception as error:
 
-        error_message = str(error).lower()
+            print("RAG generation error:", error)
 
-        if (
-            "rate_limit" in error_message
-            or "tokens per minute" in error_message
-            or "429" in error_message
-        ):
+            error_message = str(error).lower()
+
+            if "413" in error_message or "request too large" in error_message:
+
+                raise ValueError(
+                    "The PDF context is too large for the AI service. "
+                    "Please try a more specific question."
+                ) from error
+
+            if (
+                "rate_limit" in error_message
+                or "tokens per minute" in error_message
+                or "429" in error_message
+            ):
+                raise ValueError(
+                    "Groq rate limit reached. Please wait "
+                    "before asking another question."
+                ) from error
 
             raise ValueError(
-                "Groq rate limit reached. Please wait "
-                "before asking another question."
+                "Unable to generate an answer from the document."
+            ) from error
+
+        finally:
+
+            print(
+                f"[TIMING] Groq PDF answer generation: "
+                f"{time.perf_counter() - llm_start:.2f} seconds"
             )
 
-        raise ValueError(
-            "Unable to generate an answer from the document."
+        # Collect source pages
+        sources = sorted(set(
+            chunk["page_number"]
+            for chunk in selected_chunks
+        ))
+
+        return answer, sources
+
+    finally:
+
+        print(
+            f"[TIMING] Total PDF RAG response: "
+            f"{time.perf_counter() - total_start:.2f} seconds"
         )
-
-    # Collect source pages
-    sources = sorted(set(
-        chunk["page_number"]
-        for chunk in selected_chunks
-    ))
-
-    return answer, sources

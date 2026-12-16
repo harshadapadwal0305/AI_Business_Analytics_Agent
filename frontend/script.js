@@ -40,7 +40,28 @@ const chatWelcomeTemplate =
 
 
 // ==========================================
-// 2. Global Variables
+// 2. EDA HTML Elements
+// ==========================================
+
+const edaSummary = document.getElementById("eda-summary");
+const edaDuplicates = document.getElementById("eda-duplicates");
+const edaOutliers = document.getElementById("eda-outliers");
+
+const numericStatisticsBody =
+    document.getElementById("numeric-statistics-body");
+
+const categoricalStatisticsBody =
+    document.getElementById("categorical-statistics-body");
+
+const missingDetailsBody =
+    document.getElementById("missing-details-body");
+
+const outlierDetailsBody =
+    document.getElementById("outlier-details-body");
+
+
+// ==========================================
+// 3. Global Variables
 // ==========================================
 
 const MAX_FILE_SIZE = 500 * 1024 * 1024;
@@ -55,7 +76,7 @@ let chartInstances = [];
 
 
 // ==========================================
-// 3. Read API Response
+// 4. Read API Response
 // ==========================================
 
 async function readAPIResponse(response) {
@@ -85,7 +106,7 @@ async function readAPIResponse(response) {
 
 
 // ==========================================
-// 4. Browse and Select File
+// 5. Browse and Select File
 // ==========================================
 
 browseButton.addEventListener("click", function () {
@@ -141,7 +162,7 @@ function selectFile(file) {
 
 
 // ==========================================
-// 5. Drag and Drop
+// 6. Drag and Drop
 // ==========================================
 
 dropArea.addEventListener("dragover", function (event) {
@@ -164,7 +185,7 @@ dropArea.addEventListener("drop", function (event) {
 
 
 // ==========================================
-// 6. Upload Dataset
+// 7. Upload Dataset
 // ==========================================
 
 uploadButton.addEventListener("click", async function () {
@@ -267,7 +288,7 @@ uploadButton.addEventListener("click", async function () {
 
 
 // ==========================================
-// 7. Display Dataset Information
+// 8. Display Dataset Information
 // ==========================================
 
 function displayDatasetInformation(data, originalFileName) {
@@ -353,7 +374,7 @@ function displayDatasetInformation(data, originalFileName) {
 
 
 // ==========================================
-// 8. Dataset Preview
+// 9. Dataset Preview
 // ==========================================
 
 async function loadDatasetPreview(fileId) {
@@ -452,7 +473,7 @@ async function loadDatasetPreview(fileId) {
 
 
 // ==========================================
-// 9. Load Analytics
+// 10. Load Analytics
 // ==========================================
 
 async function loadAnalytics(fileId) {
@@ -479,6 +500,9 @@ async function loadAnalytics(fileId) {
 
         createDynamicCharts(data.charts || []);
 
+        // NEW: Display EDA report returned by the analytics API.
+        renderEDA(data.eda || null);
+
         analyticsMessage.textContent = "Analytics loaded successfully.";
         analyticsMessage.className =
             "message-area message-success";
@@ -497,7 +521,447 @@ async function loadAnalytics(fileId) {
 
 
 // ==========================================
-// 10. Create Dynamic Charts
+// 11. EDA Report Rendering
+// ==========================================
+
+function renderEDA(eda) {
+
+    if (!eda) {
+        resetEDA();
+        return;
+    }
+
+    // Display automated summary.
+    renderEDASummary(eda.summary);
+
+    // Display duplicate records.
+    const duplicateCount = Number(
+        eda.duplicate_rows ?? eda.duplicate_count ?? 0
+    );
+
+    edaDuplicates.textContent =
+        Number.isFinite(duplicateCount)
+            ? duplicateCount.toLocaleString()
+            : "0";
+
+    // Display numeric statistics.
+    renderEDATable(
+        numericStatisticsBody,
+        eda.numeric_statistics,
+        [
+            ["column", "Column"],
+            ["mean", "Mean"],
+            ["median", "Median"],
+            ["min", "Minimum"],
+            ["max", "Maximum"],
+            ["std_dev", "Standard Deviation"]
+        ],
+        6,
+        {
+            "column": ["column", "name"],
+            "mean": ["mean"],
+            "median": ["median"],
+            "min": ["min", "minimum"],
+            "max": ["max", "maximum"],
+            "std_dev": ["std_dev", "std", "standard_deviation"]
+        }
+    );
+
+    // Display categorical statistics.
+    renderCategoricalStatistics(eda.categorical_statistics);
+
+    // Display missing-value details.
+    renderEDATable(
+        missingDetailsBody,
+        eda.missing_details,
+        [
+            ["column", "Column"],
+            ["missing_count", "Missing Values"],
+            ["missing_percentage", "Missing Percentage"]
+        ],
+        3,
+        {
+            "column": ["column", "name"],
+            "missing_count": ["missing_count", "missing_values", "count"],
+            "missing_percentage": ["missing_percentage", "percentage"]
+        },
+        {
+            missing_percentage: "%"
+        }
+    );
+
+    // Display outlier statistics.
+    renderOutlierStatistics(eda.outlier_summary);
+
+}
+
+
+// ==========================================
+// 12. Render EDA Summary
+// ==========================================
+
+function renderEDASummary(summary) {
+
+    edaSummary.innerHTML = "";
+
+    if (!summary) {
+
+        edaSummary.textContent =
+            "No EDA summary is available for this dataset.";
+
+        return;
+
+    }
+
+    if (typeof summary === "string") {
+
+        const paragraph = document.createElement("p");
+        paragraph.textContent = summary;
+
+        edaSummary.appendChild(paragraph);
+        return;
+
+    }
+
+    if (Array.isArray(summary)) {
+
+        const list = document.createElement("ul");
+
+        summary.forEach(function (item) {
+
+            const listItem = document.createElement("li");
+
+            listItem.textContent =
+                typeof item === "object"
+                    ? Object.values(item).join(" - ")
+                    : String(item);
+
+            list.appendChild(listItem);
+
+        });
+
+        edaSummary.appendChild(list);
+        return;
+
+    }
+
+    if (typeof summary === "object") {
+
+        const list = document.createElement("ul");
+
+        Object.entries(summary).forEach(function ([key, value]) {
+
+            const listItem = document.createElement("li");
+
+            listItem.textContent =
+                key.replace(/_/g, " ") + ": " +
+                (typeof value === "object"
+                    ? JSON.stringify(value)
+                    : String(value));
+
+            list.appendChild(listItem);
+
+        });
+
+        edaSummary.appendChild(list);
+
+    }
+
+}
+
+
+// ==========================================
+// 13. Render General EDA Tables
+// ==========================================
+
+function renderEDATable(
+    tableBody,
+    records,
+    columns,
+    columnCount,
+    fieldMapping,
+    suffixes = {}
+) {
+
+    tableBody.innerHTML = "";
+
+    if (!Array.isArray(records) || records.length === 0) {
+
+        addEDAMessage(
+            tableBody,
+            columnCount,
+            "No information available."
+        );
+
+        return;
+
+    }
+
+    records.forEach(function (record) {
+
+        const row = document.createElement("tr");
+
+        columns.forEach(function ([field, heading]) {
+
+            const cell = document.createElement("td");
+
+            const possibleKeys = fieldMapping[field] || [field];
+
+            let value;
+
+            for (const key of possibleKeys) {
+
+                if (record[key] !== undefined && record[key] !== null) {
+                    value = record[key];
+                    break;
+                }
+
+            }
+
+            if (value === undefined) {
+                value = "—";
+            }
+
+            if (typeof value === "number") {
+
+                value = Number.isFinite(value)
+                    ? value.toLocaleString(undefined, {
+                        maximumFractionDigits: 2
+                    })
+                    : "—";
+
+            } else if (typeof value === "object") {
+
+                value = JSON.stringify(value);
+
+            }
+
+            cell.textContent =
+                String(value) + (suffixes[field] || "");
+
+            row.appendChild(cell);
+
+        });
+
+        tableBody.appendChild(row);
+
+    });
+
+}
+
+
+// ==========================================
+// 14. Render Categorical Statistics
+// ==========================================
+
+function renderCategoricalStatistics(records) {
+
+    categoricalStatisticsBody.innerHTML = "";
+
+    if (!Array.isArray(records) || records.length === 0) {
+
+        addEDAMessage(
+            categoricalStatisticsBody,
+            3,
+            "No categorical columns available."
+        );
+
+        return;
+
+    }
+
+    records.forEach(function (record) {
+
+        const row = document.createElement("tr");
+
+        const columnCell = document.createElement("td");
+        columnCell.textContent =
+            record.column ?? record.name ?? "—";
+
+        const uniqueCell = document.createElement("td");
+        uniqueCell.textContent =
+            record.unique_values ??
+            record.unique_count ??
+            record.distinct_count ??
+            "—";
+
+        const categoriesCell = document.createElement("td");
+
+        const categories =
+            record.top_categories ??
+            record.top_values ??
+            record.categories ??
+            [];
+
+        if (Array.isArray(categories)) {
+
+            categoriesCell.textContent = categories.map(function (item) {
+
+                if (typeof item === "object" && item !== null) {
+
+                    const category =
+                        item.value ?? item.category ?? item.name ?? "";
+
+                    const count =
+                        item.count ?? item.frequency;
+
+                    return count !== undefined
+                        ? category + " (" + count + ")"
+                        : String(category);
+
+                }
+
+                return String(item);
+
+            }).join(", ");
+
+        } else {
+
+            categoriesCell.textContent =
+                String(categories);
+
+        }
+
+        row.appendChild(columnCell);
+        row.appendChild(uniqueCell);
+        row.appendChild(categoriesCell);
+
+        categoricalStatisticsBody.appendChild(row);
+
+    });
+
+}
+
+
+// ==========================================
+// 15. Render Outlier Statistics
+// ==========================================
+
+function renderOutlierStatistics(records) {
+
+    outlierDetailsBody.innerHTML = "";
+
+    if (!Array.isArray(records) || records.length === 0) {
+
+        edaOutliers.textContent = "0";
+
+        addEDAMessage(
+            outlierDetailsBody,
+            4,
+            "No outlier information available."
+        );
+
+        return;
+
+    }
+
+    let totalOutliers = 0;
+
+    records.forEach(function (record) {
+
+        const count = Number(
+            record.outlier_count ??
+            record.count ??
+            0
+        );
+
+        if (Number.isFinite(count)) {
+            totalOutliers += count;
+        }
+
+        const row = document.createElement("tr");
+
+        const values = [
+            record.column ?? record.name ?? "—",
+            record.lower_bound ?? record.lower ?? "—",
+            record.upper_bound ?? record.upper ?? "—",
+            record.outlier_count ?? record.count ?? 0
+        ];
+
+        values.forEach(function (value) {
+
+            const cell = document.createElement("td");
+
+            cell.textContent =
+                typeof value === "number"
+                    ? value.toLocaleString(undefined, {
+                        maximumFractionDigits: 2
+                    })
+                    : String(value);
+
+            row.appendChild(cell);
+
+        });
+
+        outlierDetailsBody.appendChild(row);
+
+    });
+
+    edaOutliers.textContent =
+        totalOutliers.toLocaleString();
+
+}
+
+
+// ==========================================
+// 16. EDA Empty Table Message
+// ==========================================
+
+function addEDAMessage(tableBody, columnCount, message) {
+
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+
+    cell.colSpan = columnCount;
+    cell.textContent = message;
+
+    row.appendChild(cell);
+    tableBody.appendChild(row);
+
+}
+
+
+// ==========================================
+// 17. Reset EDA Report
+// ==========================================
+
+function resetEDA() {
+
+    edaSummary.textContent =
+        "EDA report is not available for this dataset.";
+
+    edaDuplicates.textContent = "0";
+    edaOutliers.textContent = "0";
+
+    addEDAMessage(
+        numericStatisticsBody,
+        6,
+        "Numeric statistics are not available."
+    );
+
+    addEDAMessage(
+        categoricalStatisticsBody,
+        3,
+        "Categorical analysis is not available."
+    );
+
+    addEDAMessage(
+        missingDetailsBody,
+        3,
+        "Missing-value details are not available."
+    );
+
+    addEDAMessage(
+        outlierDetailsBody,
+        4,
+        "Outlier details are not available."
+    );
+
+}
+
+
+// ==========================================
+// 18. Create Dynamic Charts
 // ==========================================
 
 function createDynamicCharts(charts) {
@@ -561,7 +1025,7 @@ function createDynamicCharts(charts) {
 
 
 // ==========================================
-// 11. Create Individual Chart
+// 19. Create Individual Chart
 // ==========================================
 
 function createChart(canvas, chartData) {
@@ -738,7 +1202,7 @@ function createChart(canvas, chartData) {
 
 
 // ==========================================
-// 12. Destroy Previous Charts
+// 20. Destroy Previous Charts
 // ==========================================
 
 function destroyCharts() {
@@ -753,7 +1217,7 @@ function destroyCharts() {
 
 
 // ==========================================
-// 13. AI Assistant - Welcome Screen
+// 21. AI Assistant - Welcome Screen
 // ==========================================
 
 function resetChatWelcome() {
@@ -786,7 +1250,7 @@ function setSuggestionButtonsEnabled(enabled) {
 
 
 // ==========================================
-// 14. AI Assistant - Suggested Questions
+// 22. AI Assistant - Suggested Questions
 // ==========================================
 
 chatMessages.addEventListener("click", function (event) {
@@ -811,7 +1275,7 @@ chatMessages.addEventListener("click", function (event) {
 
 
 // ==========================================
-// 15. AI Assistant - Ask Question
+// 23. AI Assistant - Ask Question
 // ==========================================
 
 chatForm.addEventListener("submit", async function (event) {
@@ -894,7 +1358,7 @@ chatForm.addEventListener("submit", async function (event) {
 
 
 // ==========================================
-// 16. Add Chat Message
+// 24. Add Chat Message
 // ==========================================
 
 function addMessage(message, sender) {
@@ -933,7 +1397,7 @@ function addMessage(message, sender) {
 
 
 // ==========================================
-// 17. Upload Status Message
+// 25. Upload Status Message
 // ==========================================
 
 function showUploadMessage(message, type) {
@@ -953,7 +1417,7 @@ function showUploadMessage(message, type) {
 
 
 // ==========================================
-// 18. Format File Size
+// 26. Format File Size
 // ==========================================
 
 function formatFileSize(bytes) {

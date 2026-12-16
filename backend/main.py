@@ -16,6 +16,7 @@ from backend.database import engine
 from backend.rag.document_processor import split_documents
 from backend.rag.vector_store import store_chunks
 from backend.agents.agent import run_agent
+from backend.eda import generate_eda_report
 
 import os
 import uuid
@@ -665,6 +666,17 @@ def get_analytics(file_id: str):
                             "labels": labels,
                             "values": values
                         })
+                # Generate Exploratory Data Analysis report
+                with engine.connect() as eda_connection:
+
+                    eda_report = generate_eda_report(
+                        eda_connection,
+                        table,
+                        valid_numeric,
+                        category_columns,
+                        missing_by_column,
+                        total_rows
+                    )
 
         # ANALYTICS RESPONSE
         non_empty_missing = {
@@ -691,7 +703,8 @@ def get_analytics(file_id: str):
             "numeric_averages": numeric_averages,
             "average_chart": average_chart,
             "missing_chart": missing_chart,
-            "charts": charts
+            "charts": charts,
+            "eda": eda_report
         }
 
     except HTTPException:

@@ -1786,3 +1786,154 @@ input:focus-visible {
         padding: 9px 11px;
     }
 }
+
+
+/* ==========================================
+   19. EXPLORATORY DATA ANALYSIS (EDA)
+========================================== */
+
+.eda-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 22px;
+    width: 100%;
+    min-width: 0;
+}
+
+.eda-section h3 {
+    color: #173B5E;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.eda-summary-card,
+.eda-table-card {
+    background: #FFFFFF;
+    border: 1px solid #E1E8EF;
+    border-radius: 11px;
+    padding: 17px;
+    min-width: 0;
+    box-shadow: 0 3px 12px rgba(16, 44, 70, 0.045);
+}
+
+.eda-summary-card p {
+    color: #526579;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.eda-summary-card ul {
+    padding-left: 22px;
+    margin-top: 9px;
+}
+
+.eda-summary-card li {
+    color: #526579;
+    font-size: 12px;
+    line-height: 1.8;
+    margin-bottom: 5px;
+}
+
+/* EDA KPI cards */
+
+.eda-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.eda-kpi-card {
+    background: #F7FAFC;
+    border: 1px solid #E1E8EF;
+    border-radius: 9px;
+    padding: 15px;
+    min-width: 0;
+}
+
+.eda-kpi-card p {
+    color: #718096;
+    font-size: 10px;
+    margin-bottom: 7px;
+}
+
+.eda-kpi-card h4 {
+    color: #173B5E;
+    font-size: 22px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+/* EDA tables */
+
+.eda-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #E1E8EF;
+    border-radius: 8px;
+}
+
+.eda-table {
+    width: 100%;
+    min-width: 600px;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+
+.eda-table th {
+    background: #173B5E;
+    color: #FFFFFF;
+    padding: 12px;
+    text-align: left;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.eda-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #E8EEF3;
+    color: #405267;
+    overflow-wrap: anywhere;
+}
+
+.eda-table tbody tr:nth-child(even) {
+    background: #F5F8FB;
+}
+
+.eda-table tbody tr:hover {
+    background: #EAF3F7;
+}
+
+.eda-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.eda-empty-message {
+    color: #718096;
+    font-size: 11px;
+    padding: 12px 0;
+}
+
+/* EDA responsive layout */
+
+@media (max-width: 750px) {
+
+    .eda-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .eda-summary-card,
+    .eda-table-card {
+        padding: 13px;
+    }
+
+    .eda-table {
+        font-size: 10px;
+    }
+
+    .eda-table th,
+    .eda-table td {
+        padding: 9px;
+    }
+}

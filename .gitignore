@@ -18,3 +18,14 @@ uploads/*
 # Temporary files
 *.log
 vector_db/
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/

@@ -1,4 +1,3 @@
-
 import os
 from uuid import UUID
 
@@ -30,47 +29,6 @@ llm = ChatGroq(
 )
 
 
-# Tool 1: Structured dataset analysis
-@tool
-def sql_analysis(question: str, file_id: str) -> str:
-    """
-    Use this tool to analyze structured business datasets
-    such as CSV, Excel, JSON and TSV files.
-
-    Use it for numerical calculations, sales analysis,
-    comparisons, trends, statistics and business insights.
-    """
-
-    answer, sql_query = analyze_dataset(
-        question,
-        file_id
-    )
-
-    return (
-        f"Analysis:\n{answer}\n\n"
-        f"SQL Query:\n{sql_query}"
-    )
-
-
-# Tool 2: PDF document analysis using RAG
-@tool
-def document_analysis(question: str, file_id: str) -> str:
-    """
-    Use this tool to answer questions about uploaded PDF
-    documents, policies, reports and textual information.
-    """
-
-    answer, sources = generate_response(
-        question,
-        file_id
-    )
-
-    return (
-        f"Answer:\n{answer}\n\n"
-        f"Source PDF Pages:\n{sources}"
-    )
-
-
 # Identify the uploaded file type
 def get_file_extension(file_id):
 
@@ -83,10 +41,12 @@ def get_file_extension(file_id):
         ".tsv"
     ]
 
+    upload_folder = "uploads"
+
     for extension in supported_extensions:
 
         file_path = os.path.join(
-            "uploads",
+            upload_folder,
             file_id + extension
         )
 
@@ -104,14 +64,18 @@ def run_agent(question, file_id):
     if not question or not question.strip():
         raise ValueError("Please enter a question")
 
-    # Validate file ID
+    # Validate the uploaded file ID
     try:
-        file_id = str(UUID(file_id))
+        file_id = str(UUID(str(file_id).strip()))
 
     except (ValueError, TypeError, AttributeError):
-        raise ValueError("Invalid file ID")
+        print("Received invalid file ID:", repr(file_id))
+        raise ValueError(
+            "Invalid file ID received from the frontend. "
+            "Please upload the file again."
+        )
 
-    # Identify uploaded file type
+    # Identify the uploaded file type
     extension = get_file_extension(file_id)
 
     # Create a unique cache key
@@ -124,15 +88,51 @@ def run_agent(question, file_id):
     cached_answer = get_cached_answer(cache_key)
 
     if cached_answer is not None:
-
         print("Redis cache hit")
-
         return cached_answer
 
     print("Redis cache miss")
 
-    # Make both tools available to the agent.
-    # The agent will choose the appropriate tool.
+    # Tool 1: Structured dataset analysis
+    @tool
+    def sql_analysis(question: str) -> str:
+        """
+        Analyze structured business datasets such as CSV,
+        Excel, JSON and TSV files.
+
+        Use this tool for calculations, sales analysis,
+        comparisons, trends and business insights.
+        """
+
+        answer, sql_query = analyze_dataset(
+            question,
+            file_id
+        )
+
+        return (
+            f"Analysis:\n{answer}\n\n"
+            f"SQL Query:\n{sql_query}"
+        )
+
+    # Tool 2: PDF document analysis using RAG
+    @tool
+    def document_analysis(question: str) -> str:
+        """
+        Answer questions about uploaded PDF documents,
+        reports, policies and other textual information.
+        """
+
+        answer, sources = generate_response(
+            question,
+            file_id
+        )
+
+        return (
+            f"Answer:\n{answer}\n\n"
+            f"Source PDF Pages:\n{sources}"
+        )
+
+    # Make both tools available to the agent
     available_tools = [
         sql_analysis,
         document_analysis
@@ -150,7 +150,7 @@ The user has uploaded one file.
 File type: {extension}
 
 Your responsibility is to understand the user's question
-and select the correct tool.
+and select the correct analysis tool.
 
 TOOL SELECTION RULES:
 
@@ -166,7 +166,7 @@ TOOL SELECTION RULES:
 5. Select the tool according to the uploaded file type
    and the user's question.
 
-6. Call only the appropriate tool once.
+6. Call only the appropriate tool.
 
 ANSWERING RULES:
 
@@ -218,5 +218,4 @@ ANSWERING RULES:
     except Exception as error:
 
         print("Agent execution error:", error)
-
         raise

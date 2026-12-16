@@ -55,6 +55,11 @@
                 <span>Analytics</span>
             </a>
 
+            <a href="#eda-section" class="menu-link">
+                <span class="menu-icon">▧</span>
+                <span>EDA Report</span>
+            </a>
+
             <a href="#chat-section" class="menu-link">
                 <span class="menu-icon">✧</span>
                 <span>AI Assistant</span>
@@ -323,6 +328,201 @@
 
                     <div class="chart-container">
                         <canvas id="missing-chart"></canvas>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- EXPLORATORY DATA ANALYSIS (EDA) -->
+            <div id="eda-section" class="eda-section">
+
+                <div class="section-heading">
+                    <div>
+                        <h2>Exploratory Data Analysis</h2>
+                        <p>
+                            A detailed statistical overview of your uploaded dataset.
+                        </p>
+                    </div>
+                </div>
+
+
+                <!-- EDA SUMMARY -->
+                <div class="content-card eda-summary-card">
+
+                    <div class="chart-heading">
+                        <h3>Automated EDA Summary</h3>
+                        <p>Key observations identified from your dataset.</p>
+                    </div>
+
+                    <div id="eda-summary">
+                        <p>EDA summary will appear here after analysis.</p>
+                    </div>
+
+                </div>
+
+
+                <!-- EDA KPI CARDS -->
+                <div class="eda-kpi-grid">
+
+                    <div class="eda-kpi-card">
+                        <span>Duplicate Records</span>
+                        <h3 id="eda-duplicates">0</h3>
+                        <p>Repeated records in the dataset</p>
+                    </div>
+
+                    <div class="eda-kpi-card">
+                        <span>Outlier Count</span>
+                        <h3 id="eda-outliers">0</h3>
+                        <p>Potential statistical outliers</p>
+                    </div>
+
+                </div>
+
+
+                <!-- NUMERIC STATISTICS -->
+                <div class="content-card eda-table-card">
+
+                    <div class="chart-heading">
+                        <h3>Numeric Column Statistics</h3>
+                        <p>
+                            Statistical measurements including mean, median,
+                            minimum, maximum and standard deviation.
+                        </p>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="eda-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Column</th>
+                                    <th>Mean</th>
+                                    <th>Median</th>
+                                    <th>Minimum</th>
+                                    <th>Maximum</th>
+                                    <th>Standard Deviation</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="numeric-statistics-body">
+                                <tr>
+                                    <td colspan="6">
+                                        Numeric statistics will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </div>
+
+
+                <!-- CATEGORICAL ANALYSIS -->
+                <div class="content-card eda-table-card">
+
+                    <div class="chart-heading">
+                        <h3>Categorical Column Analysis</h3>
+                        <p>
+                            Unique values and frequently occurring categories.
+                        </p>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="eda-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Column</th>
+                                    <th>Unique Values</th>
+                                    <th>Top Categories</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="categorical-statistics-body">
+                                <tr>
+                                    <td colspan="3">
+                                        Categorical analysis will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </div>
+
+
+                <!-- MISSING VALUE DETAILS -->
+                <div class="content-card eda-table-card">
+
+                    <div class="chart-heading">
+                        <h3>Missing Value Analysis</h3>
+                        <p>
+                            Missing records and missing-value percentages
+                            for each column.
+                        </p>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="eda-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Column</th>
+                                    <th>Missing Values</th>
+                                    <th>Missing Percentage</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="missing-details-body">
+                                <tr>
+                                    <td colspan="3">
+                                        Missing-value details will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </div>
+
+
+                <!-- OUTLIER DETAILS -->
+                <div class="content-card eda-table-card">
+
+                    <div class="chart-heading">
+                        <h3>Outlier Analysis</h3>
+                        <p>
+                            Potential outliers detected in numeric columns
+                            using the IQR method.
+                        </p>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="eda-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Column</th>
+                                    <th>Lower Bound</th>
+                                    <th>Upper Bound</th>
+                                    <th>Outlier Count</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="outlier-details-body">
+                                <tr>
+                                    <td colspan="4">
+                                        Outlier details will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
                     </div>
 
                 </div>
