@@ -22,3 +22,4 @@ langgraph
 chromadb
 sqlglot
 upstash-redis
+tokenizers<1.0
