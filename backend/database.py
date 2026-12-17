@@ -1,3 +1,4 @@
+
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, URL, text
@@ -31,27 +32,25 @@ DATABASE_URL = URL.create(
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
-    connect_args={"connect_timeout": 10}
+    connect_args={
+        "sslmode": "require",
+        "connect_timeout": 10
+    }
 )
-
 
 # Check database connection
 def test_connection():
-
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-
         return True
 
     except SQLAlchemyError as error:
         print("Database connection failed:", error)
         return False
 
-
 # Get database connection
 def get_db_connection():
-
     try:
         return engine.connect()
 
@@ -59,8 +58,6 @@ def get_db_connection():
         print("Database connection failed:", error)
         return None
 
-
 # Close database engine
 def close_database():
-
     engine.dispose()
