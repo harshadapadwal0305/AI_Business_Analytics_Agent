@@ -1,11 +1,96 @@
 
+import os
 import chromadb
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
 
+
+# Load environment variables
+load_dotenv()
+
+
+# Gemini embedding configuration
+GEMINI_MODEL = "gemini-embedding-001"
+EMBEDDING_DIMENSION = 768
+BATCH_SIZE = 32
+
+
+# --------------------------------------------------
+# 1. Initialize Gemini client
+# --------------------------------------------------
+
+def get_embedding_client():
+
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if not api_key:
+        raise ValueError(
+            "GEMINI_API_KEY is missing. Add it to environment variables."
+        )
+
+    return genai.Client(api_key=api_key)
+
+
+# --------------------------------------------------
+# 2. Generate embeddings using Gemini
+# --------------------------------------------------
+
+def generate_embeddings(
+    texts,
+    task_type="RETRIEVAL_DOCUMENT"
+):
+
+    if not texts:
+        return []
+
+    client = get_embedding_client()
+
+    all_embeddings = []
+
+    # Process texts in batches
+    for start in range(0, len(texts), BATCH_SIZE):
+
+        batch = texts[start:start + BATCH_SIZE]
+
+        response = client.models.embed_content(
+            model=GEMINI_MODEL,
+            contents=batch,
+            config=types.EmbedContentConfig(
+                task_type=task_type,
+                output_dimensionality=EMBEDDING_DIMENSION
+            )
+        )
+
+        if not response.embeddings:
+            raise ValueError("Gemini did not return embeddings.")
+
+        batch_embeddings = [
+            item.values for item in response.embeddings
+        ]
+
+        if len(batch_embeddings) != len(batch):
+            raise ValueError(
+                "Gemini returned an unexpected number of embeddings."
+            )
+
+        all_embeddings.extend(batch_embeddings)
+
+    return all_embeddings
+
+
+# --------------------------------------------------
+# 3. Initialize ChromaDB
+# --------------------------------------------------
 
 client = chromadb.PersistentClient(path="vector_db")
 
+# Separate collection for Gemini embeddings
+# This avoids conflicts with any old Hugging Face vectors.
+
 vector_db = client.get_or_create_collection(
-    name="business_documents"
+    name="business_documents_gemini",
+    embedding_function=None
 )
 
 
@@ -15,7 +100,7 @@ MAX_CONTEXT_CHUNKS = 12
 
 
 # --------------------------------------------------
-# 1. Limit retrieved context safely
+# 4. Limit retrieved context safely
 # --------------------------------------------------
 
 def limit_context_chunks(chunks):
@@ -67,7 +152,7 @@ def limit_context_chunks(chunks):
 
 
 # --------------------------------------------------
-# 2. Store document chunks
+# 5. Store document chunks
 # --------------------------------------------------
 
 def store_chunks(chunks, file_id):
@@ -81,8 +166,13 @@ def store_chunks(chunks, file_id):
 
     for index, chunk in enumerate(chunks):
 
+        text = chunk["text"]
+
+        if not text or not text.strip():
+            continue
+
         ids.append(f"{file_id}_{index}")
-        documents.append(chunk["text"])
+        documents.append(text)
 
         metadatas.append({
             "file_id": file_id,
@@ -90,6 +180,16 @@ def store_chunks(chunks, file_id):
             "chunk_index": index
         })
 
+    if not documents:
+        raise ValueError("Document contains no usable text")
+
+    # Generate Gemini embeddings
+    embeddings = generate_embeddings(
+        documents,
+        task_type="RETRIEVAL_DOCUMENT"
+    )
+
+    # Remove previously stored chunks for this file
     existing = vector_db.get(
         where={"file_id": file_id},
         include=[]
@@ -98,19 +198,21 @@ def store_chunks(chunks, file_id):
     if existing["ids"]:
         vector_db.delete(ids=existing["ids"])
 
+    # Store documents with their embeddings
     vector_db.add(
         ids=ids,
         documents=documents,
-        metadatas=metadatas
+        metadatas=metadatas,
+        embeddings=embeddings
     )
 
     print(
-        f"[RAG] Stored {len(chunks)} chunks for uploaded PDF"
+        f"[RAG] Stored {len(documents)} chunks for uploaded PDF"
     )
 
 
 # --------------------------------------------------
-# 3. Retrieve all chunks of a document
+# 6. Retrieve all chunks of a document
 # --------------------------------------------------
 
 def get_document_chunks(file_id):
@@ -141,7 +243,7 @@ def get_document_chunks(file_id):
 
 
 # --------------------------------------------------
-# 4. Retrieve relevant chunks using semantic search
+# 7. Retrieve relevant chunks using semantic search
 # --------------------------------------------------
 
 def search_chunks(question, file_id, max_chunks=8):
@@ -151,8 +253,14 @@ def search_chunks(question, file_id, max_chunks=8):
     if not all_chunks:
         return []
 
+    # Generate embedding for the user's question
+    query_embedding = generate_embeddings(
+        [question],
+        task_type="RETRIEVAL_QUERY"
+    )[0]
+
     result = vector_db.query(
-        query_texts=[question],
+        query_embeddings=[query_embedding],
         n_results=min(max_chunks, len(all_chunks)),
         where={"file_id": file_id},
         include=["documents", "metadatas", "distances"]
@@ -189,7 +297,7 @@ def search_chunks(question, file_id, max_chunks=8):
     for index in matched_indexes:
         add_chunk(index)
 
-    # Add neighboring chunks only if space remains
+    # Add neighboring chunks
     for index in matched_indexes:
 
         add_chunk(index - 1)
@@ -209,7 +317,7 @@ def search_chunks(question, file_id, max_chunks=8):
 
 
 # --------------------------------------------------
-# 5. Retrieve representative content from across document
+# 8. Retrieve representative content across document
 # --------------------------------------------------
 
 def get_overview_chunks(file_id, max_pages=12):
@@ -257,7 +365,6 @@ def get_overview_chunks(file_id, max_pages=12):
             key=lambda item: item["chunk_index"]
         )
 
-        # Select a representative chunk from each page
         representative_chunk = page_chunks[page_number][0]
 
         overview_chunks.append(representative_chunk)
@@ -266,7 +373,7 @@ def get_overview_chunks(file_id, max_pages=12):
 
 
 # --------------------------------------------------
-# 6. Delete all chunks of a document
+# 9. Delete all chunks of a document
 # --------------------------------------------------
 
 def delete_document_chunks(file_id):

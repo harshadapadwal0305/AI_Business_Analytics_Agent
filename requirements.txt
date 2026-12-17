@@ -23,3 +23,5 @@ chromadb
 sqlglot
 upstash-redis
 tokenizers==0.23.3
+openai
+google-genai
