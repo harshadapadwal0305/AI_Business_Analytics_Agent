@@ -1937,3 +1937,250 @@ input:focus-visible {
         padding: 9px;
     }
 }
+
+
+/* =========================================
+   MOBILE RESPONSIVE IMPROVEMENTS
+   Applies only to screens 600px and below
+========================================= */
+
+@media screen and (max-width: 600px) {
+
+    /* Main dashboard */
+    .main-content {
+        width: 100%;
+        max-width: 100%;
+        margin-left: 0;
+        padding: 16px 12px 85px;
+        box-sizing: border-box;
+    }
+
+    /* Bottom navigation for mobile */
+    .sidebar {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        padding: 6px 4px;
+        box-sizing: border-box;
+        z-index: 1000;
+    }
+
+    .brand,
+    .sidebar-bottom,
+    .menu-heading {
+        display: none;
+    }
+
+    .sidebar-menu {
+        display: flex;
+        flex-direction: row;
+        justify-content: space-around;
+        align-items: center;
+        width: 100%;
+        gap: 2px;
+        overflow-x: auto;
+    }
+
+    .menu-link {
+        flex: 1 0 auto;
+        min-width: 48px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 5px;
+        font-size: 10px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .menu-icon {
+        font-size: 19px;
+    }
+
+    /* Header */
+    .top-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .header-left,
+    .header-right {
+        width: 100%;
+    }
+
+    .top-header h1 {
+        font-size: 24px;
+    }
+
+    /* Section headings */
+    .section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .section-heading h2 {
+        font-size: 20px;
+    }
+
+    /* Cards */
+    .content-card,
+    .kpi-card,
+    .eda-kpi-card {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    .kpi-grid,
+    .eda-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Charts */
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .chart-container {
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+    }
+
+    /* Upload section */
+    .drop-area {
+        padding: 22px 12px;
+        text-align: center;
+    }
+
+    .selected-file {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .file-information {
+        min-width: 0;
+        flex: 1;
+        overflow-wrap: anywhere;
+    }
+
+    #upload-button {
+        width: 100%;
+    }
+
+    /* Dataset information */
+    .dataset-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .dataset-details {
+        grid-template-columns: 1fr;
+    }
+
+    .columns-container {
+        flex-wrap: wrap;
+    }
+
+    /* Tables */
+    .preview-container,
+    .table-responsive {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .preview-container table {
+        min-width: 600px;
+    }
+
+    .eda-table {
+        min-width: 600px;
+    }
+
+    /* AI Assistant */
+    .chat-card {
+        min-height: 0;
+        padding: 12px;
+    }
+
+    .chat-messages {
+        min-height: 250px;
+        max-height: 55vh;
+        overflow-y: auto;
+    }
+
+    .chat-welcome {
+        padding: 18px 8px;
+    }
+
+    .chat-welcome h3 {
+        font-size: 20px;
+    }
+
+    .welcome-description {
+        font-size: 13px;
+    }
+
+    .suggestion-chips {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .suggestion-chip {
+        width: 100%;
+        white-space: normal;
+        text-align: left;
+    }
+
+    .chat-form {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    #question-input,
+    #send-button {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* Footer */
+    .dashboard-footer {
+        text-align: center;
+        padding: 15px 5px;
+    }
+}
+
+/* Extra-small phones */
+@media screen and (max-width: 380px) {
+
+    .main-content {
+        padding-left: 9px;
+        padding-right: 9px;
+    }
+
+    .menu-link {
+        min-width: 43px;
+        padding: 7px 3px;
+        font-size: 9px;
+    }
+
+    .menu-icon {
+        font-size: 17px;
+    }
+
+    .top-header h1 {
+        font-size: 21px;
+    }
+}

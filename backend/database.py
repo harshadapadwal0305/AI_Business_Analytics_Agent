@@ -28,12 +28,18 @@ DATABASE_URL = URL.create(
     database=DB_NAME
 )
 
+# Automatically configure SSL
+if DB_HOST.lower() in ["localhost", "127.0.0.1", "::1"]:
+    SSL_MODE = "disable"
+else:
+    SSL_MODE = "require"
+
 # Create database engine
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
     connect_args={
-        "sslmode": "require",
+        "sslmode": SSL_MODE,
         "connect_timeout": 10
     }
 )

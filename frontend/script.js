@@ -184,9 +184,56 @@ dropArea.addEventListener("drop", function (event) {
 });
 
 
+
 // ==========================================
 // 7. Upload Dataset
 // ==========================================
+
+function delay(milliseconds) {
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+
+// Check the background processing status.
+async function waitForUploadCompletion(fileId) {
+
+    const startTime = Date.now();
+    const maximumWaitTime = 15 * 60 * 1000; // 15 minutes
+
+    while (Date.now() - startTime < maximumWaitTime) {
+
+        await delay(2000);
+
+        const response = await fetch(
+            "/upload_status/" + encodeURIComponent(fileId)
+        );
+
+        const statusData = await readAPIResponse(response);
+
+        if (statusData.status === "completed") {
+
+            return statusData.result || statusData;
+        }
+
+        if (statusData.status === "failed") {
+
+            throw new Error(
+                statusData.message ||
+                "Dataset processing failed. Please try again."
+            );
+        }
+
+        showUploadMessage(
+            "File uploaded. Processing your dataset... Please wait.",
+            ""
+        );
+    }
+
+    throw new Error(
+        "Dataset processing is taking too long. Please try again later."
+    );
+}
+
 
 uploadButton.addEventListener("click", async function () {
 
@@ -203,16 +250,20 @@ uploadButton.addEventListener("click", async function () {
     uploadButton.disabled = true;
     uploadButton.textContent = "Uploading...";
 
-    showUploadMessage("Uploading and processing your file...", "");
+    showUploadMessage(
+        "Uploading your file. Please wait...",
+        ""
+    );
 
     try {
 
+        // Step 1: Upload the file.
         const response = await fetch("/upload_dataset", {
             method: "POST",
             body: formData
         });
 
-        const data = await readAPIResponse(response);
+        let data = await readAPIResponse(response);
 
         if (!data["File ID"]) {
             throw new Error("The server did not return a file ID.");
@@ -220,11 +271,26 @@ uploadButton.addEventListener("click", async function () {
 
         currentFileId = data["File ID"];
 
-        displayDatasetInformation(data, fileBeingUploaded.name);
-
         const extension =
             "." + fileBeingUploaded.name.split(".").pop().toLowerCase();
 
+        // Step 2: Wait for background processing of datasets.
+        if (data.status === "processing") {
+
+            uploadButton.textContent = "Processing...";
+
+            showUploadMessage(
+                "File uploaded successfully. Processing your dataset...",
+                ""
+            );
+
+            data = await waitForUploadCompletion(currentFileId);
+        }
+
+        // Step 3: Display dataset information.
+        displayDatasetInformation(data, fileBeingUploaded.name);
+
+        // Step 4: Load preview.
         if (extension === ".pdf") {
 
             previewContainer.innerHTML = "";
@@ -237,9 +303,9 @@ uploadButton.addEventListener("click", async function () {
         } else {
 
             await loadDatasetPreview(currentFileId);
-
         }
 
+        // Step 5: Enable AI assistant.
         resetChatWelcome();
 
         questionInput.disabled = false;
@@ -248,6 +314,7 @@ uploadButton.addEventListener("click", async function () {
         setSuggestionButtonsEnabled(true);
         chatStatus.textContent = "Dataset Connected";
 
+        // Step 6: Load analytics.
         destroyCharts();
 
         if (extension === ".pdf") {
@@ -257,8 +324,8 @@ uploadButton.addEventListener("click", async function () {
         } else {
 
             analyticsSection.style.display = "block";
-            await loadAnalytics(currentFileId);
 
+            await loadAnalytics(currentFileId);
         }
 
         showUploadMessage(
@@ -272,6 +339,8 @@ uploadButton.addEventListener("click", async function () {
 
     } catch (error) {
 
+        console.error("Upload error:", error);
+
         showUploadMessage(
             error.message || "File upload failed.",
             "error"
@@ -281,7 +350,6 @@ uploadButton.addEventListener("click", async function () {
 
         uploadButton.disabled = false;
         uploadButton.textContent = "Upload Dataset";
-
     }
 
 });

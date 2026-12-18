@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.encoders import jsonable_encoder
@@ -58,7 +58,8 @@ MAX_FILE_SIZE = 500 * 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-
+# Track dataset processing status
+upload_jobs = {}
 
 # --------------------------------------------------
 # FRONTEND STATIC FILES
@@ -83,12 +84,65 @@ def home():
     )
 
 
+
+# --------------------------------------------------
+# BACKGROUND DATASET PROCESSING
+# --------------------------------------------------
+
+def process_dataset_in_background(file_id, file_path, file_size_mb):
+
+    try:
+
+        # Read the uploaded dataset
+        data = read_dataset(file_path)
+
+        if data.empty or len(data.columns) == 0:
+            raise ValueError("Dataset contains no records")
+
+        # Generate unique PostgreSQL table name
+        table_name = "dataset_" + file_id.replace("-", "")
+
+        # Insert dataset into PostgreSQL
+        data.to_sql(
+            name=table_name,
+            con=engine,
+            if_exists="fail",
+            index=False,
+            chunksize=500
+        )
+
+        # Save successful processing result
+        upload_jobs[file_id] = {
+            "status": "completed",
+            "result": {
+                "Message": "Dataset uploaded successfully",
+                "File ID": file_id,
+                "File Size (MB)": file_size_mb,
+                "Rows": len(data),
+                "Columns": list(data.columns),
+                "Missing Values": data.isnull().sum().to_dict()
+            }
+        }
+
+    except Exception as error:
+
+        print("Background dataset processing error:", error)
+
+        upload_jobs[file_id] = {
+            "status": "failed",
+            "message": "Unable to process the uploaded dataset."
+        }
+
+
 # --------------------------------------------------
 # FILE UPLOAD API
 # --------------------------------------------------
 
 @app.post("/upload_dataset")
-def upload_dataset(file: UploadFile = File(...)):
+def upload_dataset(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...)
+):
 
     allowed_extensions = [
         ".csv", ".xlsx", ".xls",
@@ -110,12 +164,13 @@ def upload_dataset(file: UploadFile = File(...)):
         )
 
     file_id = str(uuid.uuid4())
-    stored_name = file_id + extension
-    file_path = os.path.join(UPLOAD_FOLDER, stored_name)
+
+    file_name = file_id + extension
+    file_path = os.path.join(UPLOAD_FOLDER, file_name)
 
     try:
 
-        # Save the uploaded file
+        # Save uploaded file
         file_size = 0
 
         with open(file_path, "wb") as buffer:
@@ -147,7 +202,10 @@ def upload_dataset(file: UploadFile = File(...)):
             file_size / (1024 * 1024), 2
         )
 
-        # Process PDF documents using RAG
+        # ------------------------------------------
+        # PDF PROCESSING - KEEP EXISTING RAG
+        # ------------------------------------------
+
         if extension == ".pdf":
 
             pages = read_pdf_pages(file_path)
@@ -175,33 +233,26 @@ def upload_dataset(file: UploadFile = File(...)):
                 "Chunks Stored": len(chunks)
             }
 
-        # Process CSV, Excel, JSON and TSV datasets
-        data = read_dataset(file_path)
+        # ------------------------------------------
+        # STRUCTURED DATASET BACKGROUND PROCESSING
+        # ------------------------------------------
 
-        if data.empty or len(data.columns) == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Dataset contains no records"
-            )
+        upload_jobs[file_id] = {
+            "status": "processing"
+        }
 
-        table_name = "dataset_" + file_id.replace("-", "")
-
-        # Store dataset in PostgreSQL
-        data.to_sql(
-            name=table_name,
-            con=engine,
-            if_exists="fail",
-            index=False,
-            chunksize=500
+        background_tasks.add_task(
+            process_dataset_in_background,
+            file_id,
+            file_path,
+            file_size_mb
         )
 
         return {
-            "Message": "Dataset uploaded successfully",
+            "Message": "File received. Dataset processing started.",
             "File ID": file_id,
             "File Size (MB)": file_size_mb,
-            "Rows": len(data),
-            "Columns": list(data.columns),
-            "Missing Values": data.isnull().sum().to_dict()
+            "status": "processing"
         }
 
     except HTTPException:
@@ -226,15 +277,42 @@ def upload_dataset(file: UploadFile = File(...)):
         if os.path.exists(file_path):
             os.remove(file_path)
 
-        print("Upload processing error:", error)
+        print("Upload error:", error)
 
         raise HTTPException(
             status_code=500,
-            detail="Unable to process the uploaded file"
+            detail="Unable to upload the file"
         )
 
     finally:
         file.file.close()
+
+
+# --------------------------------------------------
+# DATASET UPLOAD STATUS API
+# --------------------------------------------------
+
+@app.get("/upload_status/{file_id}")
+def get_upload_status(file_id: str):
+
+    try:
+        uuid.UUID(file_id)
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file ID"
+        )
+
+    job = upload_jobs.get(file_id)
+
+    if job is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Upload job not found"
+        )
+
+    return job
 
 
 # --------------------------------------------------
