@@ -323,16 +323,13 @@ def get_document_chunks(file_id):
 # SEMANTIC SEARCH WITH NEIGHBORING CHUNKS
 # --------------------------------------------------
 
+
 def search_chunks(question, file_id, top_k=5):
 
-    # Check whether document chunks exist
-    total_chunks = collection.count(
-        where={
-            "file_id": str(file_id)
-        }
-    )
+    # Retrieve all chunks belonging to this document
+    all_chunks = get_document_chunks(file_id)
 
-    if total_chunks == 0:
+    if not all_chunks:
         return []
 
     # Generate embedding for the question
@@ -344,7 +341,7 @@ def search_chunks(question, file_id, top_k=5):
     # Search relevant chunks
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=min(top_k, total_chunks),
+        n_results=min(top_k, len(all_chunks)),
         where={
             "file_id": str(file_id)
         },
@@ -355,20 +352,14 @@ def search_chunks(question, file_id, top_k=5):
         ]
     )
 
-    matched_documents = (
-        results.get("documents") or [[]]
-    )[0]
-
     matched_metadatas = (
         results.get("metadatas") or [[]]
     )[0]
 
-    if not matched_documents:
+    if not matched_metadatas:
         return []
 
-    # Retrieve all chunks to include neighboring context
-    all_chunks = get_document_chunks(file_id)
-
+    # Create lookup for all document chunks
     chunks_by_index = {
         chunk["chunk_index"]: chunk
         for chunk in all_chunks
@@ -376,7 +367,7 @@ def search_chunks(question, file_id, top_k=5):
 
     selected_indices = set()
 
-    # Include the matched chunks and their neighbors
+    # Include matched chunks and neighboring chunks
     for metadata in matched_metadatas:
 
         chunk_index = metadata.get(
@@ -402,6 +393,7 @@ def search_chunks(question, file_id, top_k=5):
     return limit_context_chunks(
         selected_chunks
     )
+
 
 
 # --------------------------------------------------
