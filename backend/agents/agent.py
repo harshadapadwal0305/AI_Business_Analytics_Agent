@@ -6,7 +6,9 @@ from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from langchain.tools import tool
 from langgraph.prebuilt import create_react_agent
+from sqlalchemy import inspect
 
+from backend.database import engine
 from backend.agents.sql_tool import analyze_dataset
 from backend.rag.response import generate_response
 
@@ -134,8 +136,10 @@ def document_analysis(question: str, file_id: str):
 # IDENTIFY UPLOADED FILE
 # --------------------------------------------------
 
+
 def get_file_extension(file_id):
 
+    # First check the uploaded file
     for extension in SUPPORTED_EXTENSIONS:
 
         file_path = os.path.join(
@@ -146,7 +150,21 @@ def get_file_extension(file_id):
         if os.path.isfile(file_path):
             return extension
 
+    # If the original file is unavailable,
+    # check whether the dataset exists in PostgreSQL.
+    try:
+
+        table_name = "dataset_" + UUID(file_id).hex
+
+        if inspect(engine).has_table(table_name):
+            return ".dataset"
+
+    except Exception as error:
+
+        print("Dataset existence check failed:", error)
+
     return None
+
 
 
 # --------------------------------------------------
