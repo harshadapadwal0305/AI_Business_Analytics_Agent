@@ -58,8 +58,10 @@ MAX_FILE_SIZE = 500 * 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-# Track dataset processing status
+
+# Track upload processing status
 upload_jobs = {}
+
 
 # --------------------------------------------------
 # FRONTEND STATIC FILES
@@ -82,7 +84,6 @@ def home():
     return FileResponse(
         os.path.join(FRONTEND_FOLDER, "index.html")
     )
-
 
 
 # --------------------------------------------------
@@ -131,6 +132,50 @@ def process_dataset_in_background(file_id, file_path, file_size_mb):
         upload_jobs[file_id] = {
             "status": "failed",
             "message": "Unable to process the uploaded dataset."
+        }
+
+
+# --------------------------------------------------
+# BACKGROUND PDF PROCESSING
+# --------------------------------------------------
+
+def process_pdf_in_background(file_id, file_path, file_size_mb):
+
+    try:
+
+        # Extract text from PDF pages
+        pages = read_pdf_pages(file_path)
+
+        if not pages:
+            raise ValueError("No readable text found in PDF")
+
+        # Split document into chunks
+        chunks = split_documents(pages)
+
+        if not chunks:
+            raise ValueError("Unable to create document chunks")
+
+        # Generate and store document embeddings
+        store_chunks(chunks, file_id)
+
+        # Save successful processing result
+        upload_jobs[file_id] = {
+            "status": "completed",
+            "result": {
+                "Message": "PDF uploaded successfully",
+                "File ID": file_id,
+                "File Size (MB)": file_size_mb,
+                "Chunks Stored": len(chunks)
+            }
+        }
+
+    except Exception as error:
+
+        print("Background PDF processing error:", error)
+
+        upload_jobs[file_id] = {
+            "status": "failed",
+            "message": "Unable to process the uploaded PDF."
         }
 
 
@@ -203,34 +248,27 @@ def upload_dataset(
         )
 
         # ------------------------------------------
-        # PDF PROCESSING - KEEP EXISTING RAG
+        # PDF BACKGROUND PROCESSING
         # ------------------------------------------
 
         if extension == ".pdf":
 
-            pages = read_pdf_pages(file_path)
+            upload_jobs[file_id] = {
+                "status": "processing"
+            }
 
-            if not pages:
-                raise HTTPException(
-                    status_code=400,
-                    detail="No readable text found in PDF"
-                )
-
-            chunks = split_documents(pages)
-
-            if not chunks:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Unable to create document chunks"
-                )
-
-            store_chunks(chunks, file_id)
+            background_tasks.add_task(
+                process_pdf_in_background,
+                file_id,
+                file_path,
+                file_size_mb
+            )
 
             return {
-                "Message": "PDF uploaded successfully",
+                "Message": "PDF received. Document processing started.",
                 "File ID": file_id,
                 "File Size (MB)": file_size_mb,
-                "Chunks Stored": len(chunks)
+                "status": "processing"
             }
 
         # ------------------------------------------
@@ -289,7 +327,7 @@ def upload_dataset(
 
 
 # --------------------------------------------------
-# DATASET UPLOAD STATUS API
+# UPLOAD STATUS API
 # --------------------------------------------------
 
 @app.get("/upload_status/{file_id}")
@@ -486,6 +524,7 @@ def get_analytics(file_id: str):
             metric = valid_numeric[0]
 
         charts = []
+        eda_report = {}
 
         with engine.connect() as connection:
 
@@ -744,17 +783,17 @@ def get_analytics(file_id: str):
                             "labels": labels,
                             "values": values
                         })
-                # Generate Exploratory Data Analysis report
-                with engine.connect() as eda_connection:
 
-                    eda_report = generate_eda_report(
-                        eda_connection,
-                        table,
-                        valid_numeric,
-                        category_columns,
-                        missing_by_column,
-                        total_rows
-                    )
+            # Generate Exploratory Data Analysis report
+            # This also runs when there are no numeric columns.
+            eda_report = generate_eda_report(
+                connection,
+                table,
+                valid_numeric,
+                category_columns,
+                missing_by_column,
+                total_rows
+            )
 
         # ANALYTICS RESPONSE
         non_empty_missing = {
