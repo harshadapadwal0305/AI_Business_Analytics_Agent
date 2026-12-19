@@ -125,14 +125,27 @@ def process_dataset_in_background(file_id, file_path, file_size_mb):
             }
         }
 
+    
     except Exception as error:
 
         print("Background dataset processing error:", error)
 
+        if str(error) == "Dataset contains no records":
+            message = (
+                "The uploaded file is empty or contains no records. "
+                "Please upload a file containing data."
+            )
+        else:
+            message = (
+                "Unable to process the uploaded dataset. "
+                "Please check your file and try again."
+            )
+
         upload_jobs[file_id] = {
             "status": "failed",
-            "message": "Unable to process the uploaded dataset."
+            "message": message
         }
+
 
 
 # --------------------------------------------------
